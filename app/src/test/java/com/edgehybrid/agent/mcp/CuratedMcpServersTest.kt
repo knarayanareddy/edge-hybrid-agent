@@ -12,11 +12,11 @@ import org.junit.Test
 class CuratedMcpServersTest {
 
     @Test
-    fun `every curated endpoint is https`() {
+    fun `curated endpoints use https or the fixed Mika loopback`() {
         CuratedMcpServers.ALL.forEach { entry ->
             assertTrue(
                 "${entry.id} must use https, was ${entry.url}",
-                entry.url.startsWith("https://")
+                McpEndpointPolicy.isAllowed(entry.url)
             )
         }
     }

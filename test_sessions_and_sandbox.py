@@ -23,8 +23,9 @@ def test(name, fn):
 
 # 1. Test Room Database SQLite Schema & Context Isolation
 def test_context_isolation():
-    db_path = "/tmp/test_chat_vault.db"
+    db_path = ":memory:"
     conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA foreign_keys = ON")
     cur = conn.cursor()
     
     # Setup Room schema
@@ -78,11 +79,6 @@ def test_context_isolation():
     cur.execute("INSERT INTO chat_messages VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (msg_b2, session_b, "ASSISTANT", "Camera viewfinder launched.", None, "COMPLETE", None, now + 1000))
     conn.commit()
-    conn.close()
-
-    # Reopen connection (simulating app relaunch)
-    conn = sqlite3.connect(db_path)
-    cur = conn.cursor()
 
     # Query Session A
     cur.execute("SELECT content FROM chat_messages WHERE sessionId = ? ORDER BY createdAt ASC", (session_a,))
@@ -100,7 +96,6 @@ def test_context_isolation():
 
     # Delete Session A and verify Session B remains intact
     cur.execute("DELETE FROM chat_sessions WHERE id = ?", (session_a,))
-    cur.execute("DELETE FROM chat_messages WHERE sessionId = ?", (session_a,))
     conn.commit()
 
     cur.execute("SELECT COUNT(*) FROM chat_messages WHERE sessionId = ?", (session_a,))
@@ -111,7 +106,7 @@ def test_context_isolation():
 
     conn.close()
 
-test("Room SQLite Multi-Chat Context Isolation & Deletion", test_context_isolation)
+test("SQLite simulation: multi-chat isolation & cascade", test_context_isolation)
 
 # 2. Dynamic Tool Sandbox (Stage, Test, Save, Discard)
 class ToolSandbox:

@@ -4,8 +4,8 @@ An intelligent on-device and cloud hybrid agent architecture for Android (optimi
 
 ## Highlights & Features
 
-1. **Dual-Tier Hybrid Inference**:
-   - **Local Tier**: MediaPipe / LiteRT on-device inference harness for zero-latency, offline execution.
+1. **Inference**:
+   - On-device model inference and automatic local fallback are not currently implemented.
    - **Cloud Tier**: High-throughput SSE streaming inference engine connecting via OpenRouter, Anthropic, or direct Gemini API.
 2. **TypeSafe JEV (System 1) Intelligent Routing & Guardrails**:
    - Pre-dispatch classification: evaluates prompt complexity, semantic risk, and token budget in under 50ms.
@@ -66,5 +66,13 @@ edge-hybrid-agent/
 ## Getting Started
 
 1. Open this directory in **Android Studio Hedgehog / Ladybug** or newer.
-2. Build and run on a connected Android device running API 28+ (Android 9.0+) or an emulator.
+2. Build and run on a connected Android device running API 34+ (Android 14+) or an emulator.
 3. In the Settings tab, enter your OpenRouter or Gemini API Key and TypeSafe JEV key.
+
+## Current limitations
+
+Scheduled task recipes are stored locally but do not run automatically. The vector/RAG implementation is not connected to chat. The dashboard is a developer-only loopback tool, not part of the Android APK.
+
+The experimental Mika-derived screen-observation envelope and remaining integration work are described in [the remediation notes](docs/REVIEW_REMEDIATION_AND_MIKA.md). Mika license and notice are packaged under `assets/licenses/mika/`.
+
+An experimental same-device [Mika companion integration](docs/MIKA_COMPANION.md) delegates tasks via MCP; it requires a separate Mika installation and has not yet been verified on a device.

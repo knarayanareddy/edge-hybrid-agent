@@ -36,7 +36,9 @@ import kotlinx.serialization.json.add
 class SystemToolProvider(
     private val systemActions: SystemActionHandler,
     private val samsungActions: SamsungActions,
-    private val skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry? = null
+    private val skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry? = null,
+    private val screenObservation: com.edgehybrid.agent.hardware.accessibility.ScreenObservationPort =
+        com.edgehybrid.agent.hardware.accessibility.ForegroundScreenObservation
 ) {
 
     /** Tool name constants, kept in one block so they cannot drift. */
@@ -537,7 +539,7 @@ class SystemToolProvider(
     )
 
     private fun executeGetScreenElements(): ToolExecutionOutcome {
-        val service = com.edgehybrid.agent.hardware.accessibility.EdgeAccessibilityService.instance
+        val elements = screenObservation.observe()
             ?: return ToolExecutionOutcome(
                 buildJsonObject {
                     put("error", "Accessibility service is not active.")
@@ -546,7 +548,6 @@ class SystemToolProvider(
                 isError = true
             )
 
-        val elements = service.inspectScreen()
         return buildJsonObject {
             put("count", elements.size)
             put(

@@ -105,7 +105,12 @@ object McpAuthCatalog {
             "which cannot be held safely in an app. Use the Management API directly instead."
     )
 
-    val ALL: List<McpServerAuth> = listOf(LINEAR, NOTION, FIGMA, SUPABASE)
+    val MIKA = McpServerAuth(
+        serverId = "mika", mode = McpAuthMode.BEARER_TOKEN,
+        explanation = "Paste the USB MCP token produced by Mika on this phone. It changes after reboot."
+    )
+
+    val ALL: List<McpServerAuth> = listOf(LINEAR, NOTION, FIGMA, SUPABASE, MIKA)
 
     fun forId(serverId: String): McpServerAuth? = ALL.firstOrNull { it.serverId == serverId }
 }

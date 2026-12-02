@@ -39,7 +39,7 @@ fun ScheduledTasksScreen(
     val coroutineScope = rememberCoroutineScope()
     val tasks by taskStore.tasks.collectAsState()
 
-    val activeTasks = remember(tasks) { tasks.filter { it.isEnabled } }
+    val activeTasks = remember(tasks) { tasks.filter { it.isEnabled || !it.isPreset } }
     val presetTasks = remember(tasks) { tasks.filter { !it.isEnabled && it.isPreset } }
 
     var selectedTaskToConfigure by remember { mutableStateOf<ScheduledTask?>(null) }
@@ -82,7 +82,7 @@ fun ScheduledTasksScreen(
             item {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Set up tasks once, and ChatGPT can keep working on them for you.",
+                    text = "Task recipes are saved locally. Automatic execution and Run now are not yet available.",
                     fontSize = 14.sp,
                     color = AuraTokens.TextSecondaryLight,
                     lineHeight = 20.sp
@@ -94,7 +94,7 @@ fun ScheduledTasksScreen(
             if (activeTasks.isNotEmpty()) {
                 item {
                     Text(
-                        text = "ACTIVE TASKS (${activeTasks.size})",
+                        text = "SAVED TASKS (${activeTasks.size})",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = AuraTokens.Accent,
@@ -110,7 +110,7 @@ fun ScheduledTasksScreen(
                                 taskStore.toggleTask(task.id, isEnabled)
                             }
                         },
-                        onRunNow = { onRunTaskNow(task.id) },
+                        onRunNow = { },
                         onEdit = { selectedTaskToConfigure = task }
                     )
                 }
@@ -218,14 +218,7 @@ fun ActiveTaskCard(
                     }
                 }
 
-                Switch(
-                    checked = task.isEnabled,
-                    onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = AuraTokens.Accent
-                    )
-                )
+
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -260,6 +253,7 @@ fun ActiveTaskCard(
             ) {
                 TextButton(
                     onClick = onRunNow,
+                    enabled = false,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -377,7 +371,7 @@ fun ConfigureTaskDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Execution Time:", fontSize = 14.sp)
+                    Text("Saved time (not scheduled):", fontSize = 14.sp)
                     Text(
                         text = String.format("%02d:%02d", hour, minute),
                         fontSize = 16.sp,
@@ -401,7 +395,7 @@ fun ConfigureTaskDialog(
                     )
                 }
             ) {
-                Text("Enable Schedule")
+                Text("Save Recipe")
             }
         },
         dismissButton = {
@@ -424,7 +418,7 @@ fun CreateCustomTaskDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Scheduled Task") },
+        title = { Text("New Task Recipe") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -467,7 +461,7 @@ fun CreateCustomTaskDialog(
                     onCreate(task)
                 }
             ) {
-                Text("Create & Enable")
+                Text("Create & Save")
             }
         },
         dismissButton = {

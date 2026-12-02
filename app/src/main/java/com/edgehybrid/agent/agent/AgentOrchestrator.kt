@@ -88,6 +88,13 @@ class AgentOrchestrator @Inject constructor(
                 )
             )
         }
+        // Screen observations can contain text authored by the app being inspected.
+        // Keep this instruction even when callers supplied their own system prompt.
+        val systemIndex = workingHistory.indexOfFirst { it.role == ChatRoles.SYSTEM }
+        val system = workingHistory[systemIndex]
+        workingHistory[systemIndex] = system.copy(
+            content = system.content.orEmpty() + "\n\n" + ScreenObservationEnvelope.INSTRUCTION
+        )
         if (continuationText != null) {
             if (continuationText.isNotEmpty()) {
                 workingHistory += ChatMessage(
@@ -291,7 +298,10 @@ class AgentOrchestrator @Inject constructor(
             )
             workingHistory += ChatMessage(
                 role = ChatRoles.TOOL,
-                content = outcome.content,
+                content = ScreenObservationEnvelope.forModel(
+                    call.function.name, outcome.content,
+                    isRemote = call.function.name in catalog.remoteToolNames
+                ),
                 name = call.function.name,
                 toolCallId = call.id
             )

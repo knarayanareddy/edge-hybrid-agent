@@ -131,7 +131,7 @@ class ToolGateway @Inject constructor(
         val remoteDefinitions: List<ToolDefinition> =
             if (remoteByServer.isEmpty()) {
                 try {
-                    mcpClient.listTools()
+                    mcpRouter.discoverBuildTimeTools()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
@@ -190,7 +190,11 @@ class ToolGateway @Inject constructor(
                     // that the server is still enabled before dispatching.
                     val owner = catalog.remoteToolOwners[call.function.name]
                     val routed = mcpRouter.callOn(owner, call)
-                    val result = routed ?: mcpClient.callTool(call)
+                    val result = routed ?: if (owner != null) {
+                        McpCallResult(errorContent("MCP server '$owner' is no longer enabled."), true)
+                    } else {
+                        mcpClient.callTool(call)
+                    }
                     ToolExecutionOutcome(
                         content = result.content,
                         isError = result.isError

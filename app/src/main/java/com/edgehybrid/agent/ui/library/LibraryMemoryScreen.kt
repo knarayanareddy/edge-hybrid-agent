@@ -229,7 +229,7 @@ fun LibraryMemoryScreen(
                                 )
                             }
                             Text(
-                                text = "1,428 embeddings indexed on-device",
+                                text = "Vector retrieval is not connected to chat",
                                 fontSize = 13.sp,
                                 color = AuraTokens.TextSecondaryLight
                             )

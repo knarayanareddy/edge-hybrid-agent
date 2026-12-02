@@ -42,8 +42,6 @@ fun SettingsScreen(
     var telegramBotToken by remember { mutableStateOf(keyStore.getTelegramBotToken()) }
     var telegramChatId by remember { mutableStateOf(keyStore.getTelegramChatId()) }
     var selectedModel by remember { mutableStateOf(keyStore.getSelectedCloudModel()) }
-    var jevEnabled by remember { mutableStateOf(keyStore.isJevRoutingEnabled()) }
-    var localFallbackEnabled by remember { mutableStateOf(keyStore.isLocalFallbackEnabled()) }
 
     /** "openrouter" | "google_ai_studio" */
     var preferredProvider by remember { mutableStateOf(keyStore.getPreferredProvider()) }
@@ -309,51 +307,9 @@ fun SettingsScreen(
                 )
             }
 
-            // ── Routing Toggles ────────────────────────────────────────────
             item {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                Text(
-                    text = "Inference & Routing",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("JEV System 1 Smart Routing", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Intelligently routes prompts to on-device LiteRT or cloud models",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(checked = jevEnabled, onCheckedChange = { jevEnabled = it })
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Local LiteRT Engine Fallback", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Allows running lightweight tasks offline via MediaPipe/LiteRT",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(checked = localFallbackEnabled, onCheckedChange = { localFallbackEnabled = it })
-                }
+                Text("Inference currently uses cloud providers. On-device inference and automatic local fallback are not available.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             // ── Save ───────────────────────────────────────────────────────
@@ -367,8 +323,6 @@ fun SettingsScreen(
                         keyStore.setTelegramBotToken(telegramBotToken)
                         keyStore.setTelegramChatId(telegramChatId)
                         keyStore.setSelectedCloudModel(selectedModel)
-                        keyStore.setJevRoutingEnabled(jevEnabled)
-                        keyStore.setLocalFallbackEnabled(localFallbackEnabled)
                         keyStore.setPreferredProvider(preferredProvider)
                         savedSnackbar = true
                     },

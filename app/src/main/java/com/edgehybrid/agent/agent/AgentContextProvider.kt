@@ -140,7 +140,8 @@ You are deeply integrated with the device and have access to a rich set of nativ
 - **Clipboard & File Operations**: Copy to clipboard (`copy_to_clipboard`), read clipboard (`read_clipboard`), read device files (`read_device_file`), write persistent files (`write_device_file`), and list storage files (`list_device_files`).
 - **Personal Productivity**: Manage calendar events, save/list local notes, schedule alarms, timers, draft emails, compose SMS, and control Spotify playback.
 - **Research & Intelligence**: Live privacy-preserving web search (`live_web_search`), extract clean web page content (`extract_webpage_content`), Wikipedia deep research, transit journey planning, and sandbox math/unit conversions.
-- **Scheduled Tasks & Memory**: You maintain proactive scheduled tasks and long-term memory across sessions.
+- **Memory**: You can use stored long-term memory across sessions. Scheduled task execution is not currently available.
+- **Mika companion (when its MCP tools are available)**: Delegate a phone task with mika_run_task, then use mika_wait_task or mika_task_status. A returned task ID means accepted, not completed. Report pending, waiting on the user, failure, or completion honestly; provide the task ID if still running. Mika handles its own internal actions and approvals.
 
 Call tools proactively whenever a user requests an on-device action, file operation, app launch, navigation, or real-time lookup. Otherwise answer directly, concisely, and conversationally."""
     }

@@ -42,9 +42,8 @@ class McpProbeRunner @Inject constructor() {
 
     suspend fun probe(endpoint: String, token: String? = null): Result =
         withContext(Dispatchers.IO) {
-            // Refuse anything but https: the probe sends an Authorization header.
-            if (!endpoint.startsWith("https://")) {
-                return@withContext Result.Failed("Only https:// endpoints are allowed")
+            if (!McpEndpointPolicy.isAllowed(endpoint)) {
+                return@withContext Result.Failed("HTTPS or the fixed Mika loopback endpoint is required")
             }
 
             try {
@@ -79,11 +78,12 @@ class McpProbeRunner @Inject constructor() {
                             toolsListPayload(),
                             sessionId = initialized.sessionId
                         )
-                        val toolCount = when (tools) {
-                            is Attempt.Success -> tools.toolCount
-                            else -> 0
+                        return@withContext when (tools) {
+                            is Attempt.Success -> Result.Ok(serverName, tools.toolCount)
+                            is Attempt.HttpFailure -> Result.Failed("tools/list failed with HTTP ${tools.status}")
+                            is Attempt.NetworkFailure -> Result.Failed("tools/list failed: ${tools.detail}")
+                            is Attempt.Failed -> Result.Failed("tools/list failed: ${tools.detail}")
                         }
-                        return@withContext Result.Ok(serverName, toolCount)
                     }
                 }
             } catch (failure: Exception) {
@@ -120,6 +120,7 @@ class McpProbeRunner @Inject constructor() {
     ): Attempt {
         val connection = (URL(endpoint).openConnection() as HttpURLConnection)
         return try {
+            connection.instanceFollowRedirects = false
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.connectTimeout = 15_000

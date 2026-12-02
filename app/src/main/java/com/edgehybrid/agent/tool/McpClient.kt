@@ -68,6 +68,8 @@ class StreamableHttpMcpClient @Inject constructor(
     private val keyStore: com.edgehybrid.agent.data.local.SecureKeyStore
 ) : McpClient, OverridableMcpClient {
 
+    // MCP bearer tokens must not follow redirects, including from a local companion.
+    private val transport = httpClient.config { followRedirects = false }
     private val initializationMutex = Mutex()
     private val requestId = AtomicLong(0)
 
@@ -93,11 +95,17 @@ class StreamableHttpMcpClient @Inject constructor(
      * servers would produce protocol errors that look like auth failures.
      */
     override fun withOverride(endpoint: String, token: String?): Boolean {
-        if (endpoint.isBlank() || !endpoint.startsWith("https://")) return false
+        if (!com.edgehybrid.agent.mcp.McpEndpointPolicy.isAllowed(endpoint)) return false
         override = Override(endpoint, token)
         initialized = false
         sessionId = null
         return true
+    }
+
+    override fun clearOverride() {
+        override = null
+        initialized = false
+        sessionId = null
     }
 
     /** The endpoint currently in use. */
@@ -189,7 +197,7 @@ class StreamableHttpMcpClient @Inject constructor(
     }
 
     private suspend fun notifyInitialized() {
-        val httpResponse: HttpResponse = httpClient.post(activeEndpoint) {
+        val httpResponse: HttpResponse = transport.post(activeEndpoint) {
             applyHeaders()
             contentType(ContentType.Application.Json)
             setBody(
@@ -231,7 +239,7 @@ class StreamableHttpMcpClient @Inject constructor(
     }
 
     private suspend fun exchange(payload: JsonObject): McpHttpResponse {
-        val response: HttpResponse = httpClient.post(activeEndpoint) {
+        val response: HttpResponse = transport.post(activeEndpoint) {
             applyHeaders()
             contentType(ContentType.Application.Json)
             setBody(payload)
@@ -281,7 +289,7 @@ class StreamableHttpMcpClient @Inject constructor(
     private fun resolveBearerToken(): String? {
         // A per-server token supplied by the router takes precedence: it is the credential
         // that was actually issued for the endpoint being called.
-        override?.token?.takeIf { it.isNotBlank() }?.let { return it }
+        override?.let { return it.token?.takeIf(String::isNotBlank) }
 
         val serverName = settings.serverKey()
         val stored = runCatching { keyStore.getMcpServerToken(serverName) }.getOrNull()

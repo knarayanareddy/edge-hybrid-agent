@@ -392,7 +392,7 @@ fun AddLibraryFileDialog(
                 OutlinedTextField(
                     value = textContent,
                     onValueChange = { textContent = it },
-                    label = { Text("Document Content (indexed for on-device RAG)") },
+                    label = { Text("Document Content") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4
                 )

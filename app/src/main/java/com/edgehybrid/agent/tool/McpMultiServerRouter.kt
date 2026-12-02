@@ -8,6 +8,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Routes tool calls to whichever enabled MCP server advertises that tool name.
@@ -27,6 +29,9 @@ class McpMultiServerRouter @Inject constructor(
     private val tokenSource: McpTokenSource,
     private val singleClient: McpClient
 ) {
+
+    // Overrides and sessions are shared by the singleton client; serialize retargeting.
+    private val clientMutex = Mutex()
 
     /**
      * Tool definitions grouped by the enabled server that advertised them.
@@ -50,6 +55,12 @@ class McpMultiServerRouter @Inject constructor(
             discovered[server.id] = tools
         }
         return discovered
+    }
+
+    /** Discover only the build-configured endpoint, never a stale prior override. */
+    suspend fun discoverBuildTimeTools(): List<ToolDefinition> = clientMutex.withLock {
+        (singleClient as? OverridableMcpClient)?.clearOverride()
+        singleClient.listTools()
     }
 
     /** Flattened [discoverToolsByServer] for callers that do not care about ownership. */
@@ -170,13 +181,13 @@ class McpMultiServerRouter @Inject constructor(
         url: String,
         token: String?,
         block: suspend () -> T
-    ): T {
+    ): T = clientMutex.withLock {
         val client = singleClient as? OverridableMcpClient
             ?: throw McpException("The MCP client cannot be retargeted per server")
         if (!client.withOverride(url, token)) {
-            throw McpException("Refusing to use MCP endpoint '$url': https is required")
+            throw McpException("Refusing to use MCP endpoint '$url': HTTPS or the fixed Mika loopback endpoint is required")
         }
-        return block()
+        block()
     }
 }
 
@@ -186,4 +197,5 @@ class McpMultiServerRouter @Inject constructor(
 interface OverridableMcpClient {
     /** Overrides endpoint and token for subsequent calls on this instance. */
     fun withOverride(endpoint: String, token: String?): Boolean
+    fun clearOverride() {}
 }

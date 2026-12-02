@@ -3,7 +3,7 @@ package com.edgehybrid.agent.mcp
 /**
  * One MCP server the app knows about.
  *
- * [url] is always `https://`. [enabled] is the user's decision; a server is only dialled
+ * [url] is HTTPS except the fixed same-device Mika loopback endpoint. [enabled] is the user's decision; a server is only dialled
  * when enabled. No credential field exists here by design — tokens live in the encrypted
  * keystore and are looked up by [id].
  */
@@ -49,6 +49,7 @@ object McpServerKeys {
  *   mcp.linear.app/mcp      http=401 — exists, OAuth required
  *   mcp.supabase.com/mcp    http=401 — exists, OAuth required
  *   mcp.notion.com/mcp      http=401 — exists, OAuth required
+ * Mika's loopback entry below is an optional companion integration, not host-probed.
  *
  * Entries whose host did not resolve during probing (Stripe, Vercel, Hugging Face,
  * Atlassian, GitMCP) are **not** listed: shipping an endpoint that could not be reached
@@ -135,8 +136,18 @@ object CuratedMcpServers {
         McpProbeResult.AUTH_REQUIRED
     )
 
+    /** Mika's supported same-device MCP companion endpoint. Disabled until explicitly enabled. */
+    val MIKA = McpServerEntry(
+        id = "mika", name = "Mika (same device)",
+        url = McpEndpointPolicy.MIKA_LOOPBACK,
+        category = "device", requiresApiKey = true,
+        description = "Install Mika on this phone, finish phone-control setup and enable Connect a computer → USB. " +
+            "Paste the USB token here, test and enable. Default port 8765 only. " +
+            "Delegated tasks run under Mika's own approval settings; Edge does not approve each internal action."
+    )
+
     val ALL: List<McpServerEntry> = listOf(
-        DEEPWIKI, EXA_SEARCH, CONTEXT7, FIGMA, LINEAR, SUPABASE, NOTION
+        DEEPWIKI, EXA_SEARCH, CONTEXT7, FIGMA, LINEAR, SUPABASE, NOTION, MIKA
     )
 
     val IDS: Set<String> = ALL.map { it.id }.toSet()

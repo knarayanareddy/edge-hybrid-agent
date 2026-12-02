@@ -32,10 +32,9 @@ def get_git_info():
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_DIR, capture_output=True, text=True).stdout.strip()
         msg = subprocess.run(["git", "log", "-1", "--pretty=%B"], cwd=REPO_DIR, capture_output=True, text=True).stdout.strip().split("\n")[0]
         branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=REPO_DIR, capture_output=True, text=True).stdout.strip()
-        remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=REPO_DIR, capture_output=True, text=True).stdout.strip()
-        return {"commit": commit, "message": msg, "branch": branch, "remote": remote}
+        return {"commit": commit, "branch": branch}
     except Exception as e:
-        return {"commit": "unknown", "message": str(e), "branch": "main", "remote": ""}
+        return {"commit": "unknown", "branch": "unknown"}
 
 def parse_logs():
     if not LOG_FILE.exists():
@@ -104,7 +103,13 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/status":
+            if self.headers.get("Host", "") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
+                self.send_error(403)
+                return
             parsed = parse_logs()
+            parsed.pop("last_log_lines", None)
+            for phase in parsed["phases"]:
+                phase.pop("last_issue", None)
             is_running = check_builder_running()
             git_info = get_git_info()
             data = {
@@ -116,7 +121,6 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(body)
         else:

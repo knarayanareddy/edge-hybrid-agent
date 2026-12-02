@@ -3,6 +3,33 @@ import json
 import urllib.request
 import urllib.parse
 import re
+import io
+import sys
+from unittest.mock import patch
+
+# Default suite uses fixed responses; real services require explicit --live.
+LIVE = "--live" in sys.argv
+FIXTURES = {
+    "geocoding-api.open-meteo.com": b'{"results":[{"latitude":52.37,"longitude":4.9}]}',
+    "api.open-meteo.com": b'{"current_weather":{"temperature":20}}',
+    "en.wikipedia.org/api/rest_v1": b'{"extract":"A sufficiently long example encyclopedia summary."}',
+    "en.wikipedia.org/w/api.php": b'{"query":{"search":[{"snippet":"Example result"}]}}',
+    "api.frankfurter.app": b'{"rates":{"EUR":0.9}}',
+    "example.com": b'<html><title>Example Domain</title></html>',
+}
+def fixture_urlopen(request, timeout=10):
+    url = request.full_url
+    for host, body in FIXTURES.items():
+        if host in url:
+            return io.BytesIO(body)
+    raise AssertionError(f"No offline fixture for {url}")
+
+if not LIVE:
+    patcher = patch("urllib.request.urlopen", side_effect=fixture_urlopen)
+    patcher.start()
+    print("Offline simulated API contracts (use --live for external smoke checks)")
+else:
+    print("Live external smoke checks enabled")
 
 print("==================================================")
 print("=== TESTING TOOL APIS & ENGINE EXECUTION PROTOCOLS ===")
