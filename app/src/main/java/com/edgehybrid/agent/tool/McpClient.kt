@@ -3,10 +3,10 @@ package com.edgehybrid.agent.tool
 import com.edgehybrid.agent.data.model.FunctionDefinition
 import com.edgehybrid.agent.data.model.ModelToolCall
 import com.edgehybrid.agent.data.model.ToolDefinition
+import com.edgehybrid.agent.network.SseFrameDecoder
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
-import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -14,6 +14,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.utils.io.readUTF8Line
 import javax.inject.Inject
 import javax.inject.Singleton
 import java.util.concurrent.atomic.AtomicLong
@@ -237,26 +238,36 @@ class StreamableHttpMcpClient @Inject constructor(
             ?: throw McpException("MCP response did not contain a result object")
     }
 
-    private suspend fun exchange(payload: JsonObject): McpHttpResponse =
-        transport.preparePost(activeEndpoint) {
+    private suspend fun exchange(payload: JsonObject): McpHttpResponse {
+        val response: HttpResponse = transport.post(activeEndpoint) {
             applyHeaders()
             contentType(ContentType.Application.Json)
             setBody(payload)
-        }.execute { response ->
-            if (response.status.value !in 200..299) {
-                val detail = runCatching { response.bodyAsText() }.getOrDefault("")
-                    .replace('\n', ' ').take(512)
-                throw McpException("MCP request failed with HTTP ${response.status.value}: $detail")
-            }
-            val isEventStream = response.contentType()?.match(ContentType.Text.EventStream) == true
-            val body = if (isEventStream) {
-                response.bodyAsChannel().let { channel ->
-                    try { McpSseResponse.read(channel, payload["id"], json) }
-                    finally { channel.cancel(null) }
-                }
-            } else response.bodyAsText()
-            McpHttpResponse(body = body, sessionId = response.headers[MCP_SESSION_HEADER])
         }
+        if (response.status.value !in 200..299) {
+            val detail = runCatching {
+                response.bodyAsText()
+            }.getOrDefault("")
+                .replace('\n', ' ')
+                .take(512)
+
+            throw McpException(
+                "MCP request failed with HTTP ${response.status.value}: $detail"
+            )
+        }
+
+        val isEventStream = response.contentType()?.match(ContentType.Text.EventStream) == true
+        val body = if (isEventStream) {
+            readEventStreamBody(response)
+        } else {
+            response.bodyAsText()
+        }
+
+        return McpHttpResponse(
+            body = body,
+            sessionId = response.headers[MCP_SESSION_HEADER]
+        )
+    }
 
     private fun io.ktor.client.request.HttpRequestBuilder.applyHeaders() {
         header(
@@ -291,6 +302,19 @@ class StreamableHttpMcpClient @Inject constructor(
     /** Key used to look up a per-server token in the keystore. */
     private fun McpSettings.serverKey(): String = McpServerKey.forUrl(endpoint)
 
+    private suspend fun readEventStreamBody(response: HttpResponse): String {
+        val channel = response.bodyAsChannel()
+        val decoder = SseFrameDecoder()
+        val frames = mutableListOf<String>()
+
+        while (true) {
+            val line = channel.readUTF8Line() ?: break
+            decoder.accept(line)?.let(frames::add)
+        }
+        decoder.close()?.let(frames::add)
+
+        return frames.joinToString("\n")
+    }
 
     private fun parseTool(element: JsonElement): ToolDefinition? {
         val tool = element as? JsonObject ?: return null
