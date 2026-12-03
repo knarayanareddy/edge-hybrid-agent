@@ -144,6 +144,53 @@ class CloudInferenceEngineTest {
     }
 
     @Test
+    fun `rate limits after fallback are bounded`() = runTest {
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val delays = mutableListOf<Long>()
+        val client = HttpClient(MockEngine {
+            val status = if (attempts.incrementAndGet() == 1) HttpStatusCode.PaymentRequired else HttpStatusCode.ServiceUnavailable
+            respond("unavailable", status, headersOf(HttpHeaders.ContentType, "text/plain"))
+        }) {
+            expectSuccess = false
+            install(ContentNegotiation) { json(testJson) }
+        }
+        val engine = CloudInferenceEngine(client, testJson,
+            ProviderSettings("https://cloud.example/v1", null, "paid-model"),
+            AgentPolicy(), StepClock(), RecordingDelay(delays))
+        val failure = runCatching {
+            engine.streamChat(listOf(ChatMessage(role = ChatRoles.USER, content = "Hello")), emptyList()).toList()
+        }.exceptionOrNull()
+        assertTrue(failure is ProviderHttpException)
+        assertEquals(5, attempts.get()) // one fallback plus four attempts
+        assertEquals(listOf(1000L, 2000L, 4000L), delays)
+        client.close()
+    }
+
+    @Test
+    fun `long retry after is reported without waiting or retrying early`() = runTest {
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val delays = mutableListOf<Long>()
+        val client = HttpClient(MockEngine {
+            attempts.incrementAndGet()
+            respond("rate limited", HttpStatusCode.TooManyRequests,
+                headersOf(HttpHeaders.RetryAfter, "600"))
+        }) {
+            expectSuccess = false
+            install(ContentNegotiation) { json(testJson) }
+        }
+        val engine = CloudInferenceEngine(client, testJson,
+            ProviderSettings("https://cloud.example/v1", null, "test-model"),
+            AgentPolicy(), StepClock(), RecordingDelay(delays))
+        val failure = runCatching {
+            engine.streamChat(listOf(ChatMessage(role = ChatRoles.USER, content = "Hello")), emptyList()).toList()
+        }.exceptionOrNull()
+        assertTrue(failure is ProviderHttpException)
+        assertEquals(1, attempts.get())
+        assertTrue(delays.isEmpty())
+        client.close()
+    }
+
+    @Test
     fun `recovers from HTTP 402 by falling back to free model`() = runTest {
         val attempts = java.util.concurrent.atomic.AtomicInteger(0)
         val modelsRequested = mutableListOf<String>()

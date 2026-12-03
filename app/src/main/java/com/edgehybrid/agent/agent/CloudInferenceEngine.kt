@@ -187,7 +187,7 @@ class CloudInferenceEngine @Inject constructor(
                             currentProvider = com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_OPENROUTER
                             currentKeyIndex = 0
                             currentRequest = currentRequest.copy(model = FREE_FALLBACK_MODEL)
-                            throw RetryableProviderStatus(statusCode = statusCode, delayMs = 50L)
+                            throw RetryableProviderStatus(statusCode = statusCode, delayMs = 50L, switchedProvider = true)
                         }
                         val exponentialDelay = policy.backoffFor(retryCount)
                         val providerDelay = response.retryAfterMillis() ?: 0L
@@ -282,7 +282,7 @@ class CloudInferenceEngine @Inject constructor(
                             currentProvider = com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_OPENROUTER
                             currentKeyIndex = 0
                             currentRequest = currentRequest.copy(model = FREE_FALLBACK_MODEL)
-                            throw RetryableProviderStatus(statusCode = statusCode, delayMs = 100L)
+                            throw RetryableProviderStatus(statusCode = statusCode, delayMs = 100L, switchedProvider = true)
                         }
 
                         throw ProviderHttpException(
@@ -310,7 +310,7 @@ class CloudInferenceEngine @Inject constructor(
                 }
                 return
             } catch (retryable: RetryableProviderStatus) {
-                if (retryable.statusCode == 402 || retryable.statusCode == 401 || (hasFallenBackFrom402 && retryCount == 0)) {
+                if (retryable.statusCode == 402 || retryable.statusCode == 401 || retryable.switchedProvider) {
                     retryCount = 0
                     continue
                 }
@@ -347,6 +347,14 @@ class CloudInferenceEngine @Inject constructor(
                     }
                 }
 
+                // Do not silently wait minutes, and do not retry before a provider's
+                // Retry-After. Surface the rate limit so the user can choose another model.
+                if (retryable.delayMs > policy.maxBackoffMs) {
+                    throw ProviderHttpException(
+                        statusCode = retryable.statusCode,
+                        responseSnippet = "Provider requested a retry later; please try again later or choose another model"
+                    )
+                }
                 suspendDelay.wait(retryable.delayMs)
                 retryCount += 1
             } catch (cancelled: CancellationException) {
@@ -461,7 +469,8 @@ class CloudInferenceEngine @Inject constructor(
 
 private class RetryableProviderStatus(
     val statusCode: Int,
-    val delayMs: Long
+    val delayMs: Long,
+    val switchedProvider: Boolean = false
 ) : Throwable()
 
 private class TurnAccumulator(
