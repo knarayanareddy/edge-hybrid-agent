@@ -89,7 +89,7 @@ class CatalogMergeTest {
     @Test
     fun `curated entries carry their probed endpoint and category`() {
         merge(emptyList()).filter { it.isCurated }.forEach { entry ->
-            assertTrue("${entry.id} must be https", entry.url.startsWith("https://"))
+            assertTrue("${entry.id} must use an allowed endpoint", McpEndpointPolicy.isAllowed(entry.url))
             assertTrue("${entry.id} needs a category", entry.category.isNotBlank())
             assertNotNull(entry.name)
             assertTrue("${entry.id} must not ship enabled", !entry.enabled)
