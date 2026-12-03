@@ -21,13 +21,13 @@ class McpSseResponseTest {
         channel.writeFully(frames.toByteArray())
         assertEquals("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"tools\":[]}}", withTimeout(1000) { task.await() })
         assertTrue(!channel.isClosedForRead)
-        channel.close()
+        channel.close(null)
     }
 
     @Test fun eofWithoutMatchingResponseIsError() = runTest {
         val channel = ByteChannel(autoFlush = true)
         channel.writeFully("data: {\"id\":2,\"result\":{}}\n\n".toByteArray())
-        channel.close()
+        channel.close(null)
         val error = runCatching { McpSseResponse.read(channel, JsonPrimitive(1), Json) }.exceptionOrNull()
         assertTrue(error is McpException)
     }

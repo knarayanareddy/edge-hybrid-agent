@@ -250,7 +250,10 @@ class StreamableHttpMcpClient @Inject constructor(
             }
             val isEventStream = response.contentType()?.match(ContentType.Text.EventStream) == true
             val body = if (isEventStream) {
-                McpSseResponse.read(response.bodyAsChannel(), payload["id"], json)
+                response.bodyAsChannel().let { channel ->
+                    try { McpSseResponse.read(channel, payload["id"], json) }
+                    finally { channel.cancel() }
+                }
             } else response.bodyAsText()
             McpHttpResponse(body = body, sessionId = response.headers[MCP_SESSION_HEADER])
         }
