@@ -222,7 +222,36 @@ jobs:
           EDGE_TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           EDGE_CLOUD_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           EDGE_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace 2>&1 | tee instrumentation-ci.log
+
+      - name: Annotate instrumentation failure
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          import pathlib, xml.etree.ElementTree as ET
+          def emit(message):
+              message = message[:2000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          for path in pathlib.Path('app/build/outputs/androidTest-results').rglob('*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+                  for test in root.iter('testcase'):
+                      for failure in list(test.findall('failure')) + list(test.findall('error')):
+                          emit(f"{test.get('classname')}.{test.get('name')}: {failure.get('message', '')} {(failure.text or '')[:600]}")
+              except ET.ParseError:
+                  continue
+          p = pathlib.Path('instrumentation-ci.log')
+          if p.exists():
+              lines = p.read_text(errors='replace').splitlines()
+              selected = [line for line in lines if line.startswith('e: ') or ' FAILED' in line or 'tests completed' in line.lower() or 'error:' in line.lower()]
+              for index, line in enumerate(lines):
+                  if 'What went wrong:' in line:
+                      selected.extend(lines[index + 1:index + 8])
+              for line in selected[-30:]:
+                  emit(line)
+          PYCODE
 
       - name: Upload instrumentation report
         if: always()
