@@ -95,7 +95,30 @@ jobs:
           GEMINI_KEY_FOR_CHECK: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python3 - <<'PYCODE'
-          import os, sys, zipfile
+          import json, os, pathlib, re, sys, zipfile
+          generated = pathlib.Path('app/build/generated/source/buildConfig/debug/com/edgehybrid/agent/BuildConfig.java')
+          source = generated.read_text()
+          def field(name):
+              match = re.search(r'\b' + re.escape(name) + r'\s*=\s*("(?:\\.|[^"\\])*")\s*;', source)
+              if not match:
+                  raise RuntimeError(f'BuildConfig field {name} was not found')
+              return json.loads(match.group(1))
+          mappings = [('CLOUD_API_KEY', 'OPENROUTER_KEY_FOR_CHECK'),
+                      ('TYPESAFE_API_KEY', 'TYPESAFE_KEY_FOR_CHECK'),
+                      ('GEMINI_API_KEY', 'GEMINI_KEY_FOR_CHECK')]
+          for field_name, env_name in mappings:
+              expected = os.environ.get(env_name, '')
+              if expected and field(field_name) != expected:
+                  print(f'::error::{field_name} does not match its configured CI secret')
+                  sys.exit(1)
+              if expected:
+                  print(f'::notice::{field_name} matches its configured CI secret')
+          primary = os.environ.get('OPENROUTER_KEY_FOR_CHECK', '').strip()
+          if primary and primary not in [key.strip() for key in field('CLOUD_KEY_POOL').split(',')]:
+              print('::error::OpenRouter primary key is missing from the runtime key pool')
+              sys.exit(1)
+          if primary:
+              print('::notice::OpenRouter primary key is present in the runtime key pool')
           apk = 'app/build/outputs/apk/debug/app-debug.apk'
           names = [('OPENROUTER_API_KEY', 'OPENROUTER_KEY_FOR_CHECK'),
                    ('TYPESAFE_API_KEY', 'TYPESAFE_KEY_FOR_CHECK'),
