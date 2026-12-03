@@ -9,3 +9,11 @@ core/src/main/kotlin/com/wangzan101/mika/core/device/adb/*.kt
 core/src/main/kotlin/com/wangzan101/mika/core/workspace/AtomicFiles.kt
 app/src/main/java/com/wangzan101/mika/cap/phone/shell/adb/AndroidAdb.kt
 core/src/test/kotlin/com/wangzan101/mika/core/device/adb/AdbHostsTest.kt
+
+Additional unmodified upstream helper and display components from the same revision:
+app/src/main/aidl/com/wangzan101/mika/shell/IMikaShell.aidl
+app/src/main/java/com/wangzan101/mika/cap/phone/display/{AgentDisplay,DisplayFrame,DisplayFrameGeometry,FrameMath}.kt
+app/src/main/java/com/wangzan101/mika/media/StridedFrame.kt
+core/src/main/kotlin/com/wangzan101/mika/core/device/shell/HelperHandoff.kt
+core/src/test/kotlin/com/wangzan101/mika/core/device/shell/HelperHandoffTest.kt
+app/src/test/java/com/wangzan101/mika/cap/phone/display/{DisplayFrameGeometryTest,FrameMathTest}.kt
