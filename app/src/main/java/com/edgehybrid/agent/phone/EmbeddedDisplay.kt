@@ -18,6 +18,11 @@ object EmbeddedDisplay {
     private val mutex = Mutex()
     private val mutableDisplay = MutableStateFlow<AgentDisplay?>(null)
     val display = mutableDisplay.asStateFlow()
+    private val mutableSelected = MutableStateFlow(false)
+    val selected = mutableSelected.asStateFlow()
+
+    /** Explicitly return subsequent actions to the foreground. */
+    fun selectForeground() { mutableSelected.value = false }
 
     init {
         // Keep cleanup active even after the user leaves the setup page.
@@ -37,12 +42,15 @@ object EmbeddedDisplay {
             withContext(Dispatchers.IO) { display.release() }
             error("Phone helper disconnected while creating the display")
         }
+        com.edgehybrid.agent.hardware.accessibility.EdgeAccessibilityService.instance?.clearBackgroundSnapshot()
         mutableDisplay.value = display
+        mutableSelected.value = true
     }
 
     suspend fun stop() = mutex.withLock {
         val display = mutableDisplay.value
         mutableDisplay.value = null
+        com.edgehybrid.agent.hardware.accessibility.EdgeAccessibilityService.instance?.clearBackgroundSnapshot()
         if (display != null) withContext(Dispatchers.IO) { display.release() }
     }
 }

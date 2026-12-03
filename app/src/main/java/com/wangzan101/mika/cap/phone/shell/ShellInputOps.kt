@@ -64,37 +64,14 @@ internal fun ShellService.inputManager(): Any = runCatching {
 }.getOrNull() ?: Class.forName("android.hardware.input.InputManager").getMethod("getInstance").invoke(null)!!
 
 internal fun ShellService.sendKey(displayId: Int, keyCode: Int): Boolean {
-    // 与 press_key 同一张白名单:即便调用方出错,也不从这里发出音量、电源、Home 之类的整机按键
-    if (!PressKeys.isAllowed(keyCode)) {
-        Log.w(TAG, "refused key $keyCode")
-        return false
-    }
+    // Key events can ignore displayId and reach the user's foreground. Never use the
+    // upstream non-targeted or shell fallbacks: require an owned display and target UID.
+    if (!ownDisplay(displayId) || !PressKeys.isAllowed(keyCode)) return false
+    val uid = topTaskUid(displayId) ?: return false
     val now = SystemClock.uptimeMillis()
     val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, 0, VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD)
     val up = KeyEvent.changeAction(down, KeyEvent.ACTION_UP)
-    // 按键由系统按输入焦点路由,不认 event 上的 displayId:不定向的话会投到主屏焦点,虚拟屏上的 App 收不到返回键。
-    // 解析到虚拟屏顶部任务的 uid 时定向投给它;定向没投出去再退回非定向注入(和旧路径一致),最后才走 shell 命令。
-    // 逐级实际走的通道记进日志,方便在真机上定位 back 注入失效(#622)。
-    val uid = topTaskUid(displayId)
-    var channel = if (uid != null) "targeted" else "nontargeted"
-    val ok = if (uid != null) {
-        injectPairTo(down, up, displayId, uid) {
-            channel = "nontargeted"
-            injectPair(down, up, displayId) {
-                channel = "shell"
-                exec("input", "-d", "$displayId", "keyevent", "$keyCode") == 0
-            }
-        }
-    } else {
-        injectPair(down, up, displayId) {
-            channel = "shell"
-            exec("input", "-d", "$displayId", "keyevent", "$keyCode") == 0
-        }
-    }
-    if (keyCode == KeyEvent.KEYCODE_BACK) {
-        Log.i(TAG, "injectKey BACK display=$displayId uid=$uid channel=$channel ok=$ok")
-    }
-    return ok
+    return injectPairTo(down, up, displayId, uid) { false }
 }
 
 internal fun ShellService.sendCtrlKey(displayId: Int, keyCode: Int): Int {
@@ -162,6 +139,7 @@ internal fun ShellService.sendAsciiText(displayId: Int, taskId: Int, packageName
 }
 
 internal fun ShellService.sendTap(displayId: Int, x: Int, y: Int): Boolean {
+    if (!ownDisplay(displayId)) return false
     val now = SystemClock.uptimeMillis()
     val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat(), 0)
     val up = MotionEvent.obtain(now, now + TAP_MS, MotionEvent.ACTION_UP, x.toFloat(), y.toFloat(), 0)

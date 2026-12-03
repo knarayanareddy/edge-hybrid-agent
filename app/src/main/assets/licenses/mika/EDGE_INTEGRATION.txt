@@ -30,3 +30,5 @@ core/src/main/kotlin/com/wangzan101/mika/core/device/shell/ShizukuTransport.kt. 
 is adapted to omit the unused SystemActionResult and its unrelated screen-engine dependencies.
 ShellSystemAudio.kt is adapted with a narrowly scoped Android lint annotation for its privileged
 REMOTE_SUBMIX source; the audio capture functionality is not exposed through Edge tools.
+ShellInputOps.kt is adapted to restrict tap to owned displays and to refuse untargeted key
+fallbacks, which can otherwise reach the physical foreground screen.

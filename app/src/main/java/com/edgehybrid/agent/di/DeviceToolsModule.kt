@@ -48,8 +48,10 @@ object DeviceToolsModule {
     fun provideSystemToolProvider(
         systemActions: SystemActionHandler,
         samsungActions: SamsungActions,
-        skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry
-    ): SystemToolProvider = SystemToolProvider(systemActions, samsungActions, skillRegistry)
+        skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry,
+        @ApplicationContext context: Context
+    ): SystemToolProvider = SystemToolProvider(systemActions, samsungActions, skillRegistry,
+        backgroundTools = com.edgehybrid.agent.phone.EmbeddedBackgroundTools(context))
 
     @Provides
     @Singleton

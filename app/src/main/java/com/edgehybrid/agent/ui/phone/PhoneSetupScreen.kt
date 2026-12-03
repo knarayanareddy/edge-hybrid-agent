@@ -51,6 +51,7 @@ fun PhoneSetupScreen() {
     var connectPort by remember { mutableStateOf("") }
     val helper by EmbeddedPhoneHelper.shell.collectAsState()
     val display by EmbeddedDisplay.display.collectAsState()
+    val backgroundSelected by EmbeddedDisplay.selected.collectAsState()
     val frame by (display?.frames ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Phone helper not connected.") }
@@ -59,7 +60,7 @@ fun PhoneSetupScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Phone control setup", style = MaterialTheme.typography.titleLarge)
-        Text("Experimental: pair Edge with this phone, then start the helper and a background screen. Agent tools are not connected to the background screen yet.")
+        Text("Experimental: create a background screen to direct compatible app and screen tools there. If the helper disconnects, these tools fail rather than switching to the foreground. Stop the screen to return to foreground tools.")
         Text("Enable Developer options and Wireless debugging. Open 'Pair device with pairing code' in Android Settings. Use split screen to keep the pairing dialog open while entering its port and code here.")
         OutlinedButton(onClick = {
             runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
@@ -115,6 +116,7 @@ fun PhoneSetupScreen() {
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
                 scope.launch {
+                    EmbeddedDisplay.selectForeground()
                     EmbeddedDisplay.stop()
                     EmbeddedPhoneHelper.stop()
                     val result = withContext(Dispatchers.IO) { runCatching { AndroidAdb.forget(context) } }
@@ -142,9 +144,10 @@ fun PhoneSetupScreen() {
                 busy = false
             }
         }) { Text("Create background screen") }
-        OutlinedButton(enabled = !busy && (helper != null || display != null), onClick = {
+        OutlinedButton(enabled = !busy && (helper != null || display != null || backgroundSelected), onClick = {
             busy = true
             scope.launch {
+                EmbeddedDisplay.selectForeground()
                 EmbeddedDisplay.stop()
                 EmbeddedPhoneHelper.stop()
                 status = "Background screen and phone helper stopped."
@@ -152,6 +155,7 @@ fun PhoneSetupScreen() {
             }
         }) { Text("Stop background screen and helper") }
         frame?.let { Image(it.asImageBitmap(), contentDescription = "Background screen preview", modifier = Modifier.fillMaxWidth()) }
+        Text(if (backgroundSelected) "Tool target: background screen" else "Tool target: foreground screen", style = MaterialTheme.typography.bodyMedium)
         Text(status, style = MaterialTheme.typography.bodyMedium)
     }
 }
