@@ -88,6 +88,37 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee gradle-ci.log
 
+      - name: Verify configured keys are embedded in debug APK
+        env:
+          OPENROUTER_KEY_FOR_CHECK: ${{ secrets.OPENROUTER_API_KEY }}
+          TYPESAFE_KEY_FOR_CHECK: ${{ secrets.TYPESAFE_API_KEY }}
+          GEMINI_KEY_FOR_CHECK: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys, zipfile
+          apk = 'app/build/outputs/apk/debug/app-debug.apk'
+          names = [('OPENROUTER_API_KEY', 'OPENROUTER_KEY_FOR_CHECK'),
+                   ('TYPESAFE_API_KEY', 'TYPESAFE_KEY_FOR_CHECK'),
+                   ('GEMINI_API_KEY', 'GEMINI_KEY_FOR_CHECK')]
+          with zipfile.ZipFile(apk) as archive:
+              dex = [archive.read(name) for name in archive.namelist() if name.endswith('.dex')]
+          if not dex:
+              print('::error::No DEX files found in APK')
+              sys.exit(1)
+          failed = False
+          for label, env_name in names:
+              key = os.environ.get(env_name, '')
+              if not key:
+                  print(f'::warning::{label} is not set or is unavailable to this workflow; it was not embedded.')
+              elif any(key.encode('utf-8') in data for data in dex):
+                  print(f'::notice::{label} is configured and present in the debug APK.')
+              else:
+                  print(f'::error::{label} was supplied to CI but was not found in the debug APK.')
+                  failed = True
+          if failed:
+              sys.exit(1)
+          PYCODE
+
       - name: Verify no secrets leaked into the APK
         # The keys above are compiled into BuildConfig by design, so this check is about
         # the repository, not the artifact: it proves nothing was committed.
