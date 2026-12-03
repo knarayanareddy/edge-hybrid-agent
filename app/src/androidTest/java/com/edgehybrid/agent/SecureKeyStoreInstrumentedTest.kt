@@ -120,10 +120,10 @@ class SecureKeyStoreInstrumentedTest {
     }
 
     @Test
-    fun everyCuratedServerIsHttpsAndDisabledByDefault() {
+    fun everyCuratedServerUsesAllowedEndpoint() {
         val catalog = McpServerRegistry(context, keyStore).catalog()
         catalog.servers.forEach { entry ->
-            assertTrue("${entry.id} must be https", entry.url.startsWith("https://"))
+            assertTrue("${entry.id} must use an allowed endpoint", com.edgehybrid.agent.mcp.McpEndpointPolicy.isAllowed(entry.url))
         }
     }
 
