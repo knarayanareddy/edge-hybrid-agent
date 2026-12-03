@@ -68,6 +68,8 @@ class AgentOrchestrator @Inject constructor(
             (exception as? ProviderHttpException)?.let { http ->
                 contextProvider.onProviderError(http.statusCode, http.responseSnippet)
             }
+            // Log only the exception type: provider messages may contain user data or keys.
+            android.util.Log.e("AgentOrchestrator", "Agent failed with ${exception.javaClass.simpleName}")
             emit(AgentStreamEvent.Failed(exception.toUserMessage()))
         }
     }
@@ -426,13 +428,16 @@ class AgentOrchestrator @Inject constructor(
                 else -> "The cloud provider returned HTTP $statusCode."
             }
 
+            is ProviderProtocolException ->
+                "The cloud provider returned a response the app could not read (ProviderProtocolException)."
+
             is AgentDisconnectedException ->
                 "The network connection was interrupted. Retry to continue."
 
             is java.io.IOException ->
                 "The network is unavailable. Check connectivity and retry."
 
-            else -> "The agent could not complete the request."
+            else -> "The agent could not complete the request (diagnostic: ${javaClass.simpleName})."
         }
 
     private class UsageAccumulator {
