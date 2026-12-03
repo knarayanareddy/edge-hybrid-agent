@@ -117,6 +117,8 @@ fun PhoneSetupScreen() {
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
                 scope.launch {
+                    EmbeddedDisplay.stop()
+                    EmbeddedPhoneHelper.stop()
                     val result = withContext(Dispatchers.IO) { runCatching { AndroidAdb.forget(context) } }
                     status = if (result.isSuccess) "Local pairing identity removed. Also revoke Edge's authorization in Android Wireless debugging settings." else "Could not remove the local pairing identity."
                     busy = false

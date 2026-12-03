@@ -19,6 +19,7 @@ import com.wangzan101.mika.core.device.shell.NonceSlots
 import com.wangzan101.mika.core.device.shell.NonceStore
 import com.wangzan101.mika.shell.IMikaShell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -85,7 +86,11 @@ object EmbeddedPhoneHelper {
                 }
             }
         } catch (t: Throwable) {
-            synchronized(this) { nonces.clear() }
+            val previous = synchronized(this) {
+                nonces.clear()
+                mutableShell.value.also { mutableShell.value = null }
+            }
+            withContext(NonCancellable + Dispatchers.IO) { if (previous != null) runCatching { previous.destroy() } }
             throw t
         }
     }
