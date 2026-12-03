@@ -26,3 +26,5 @@ RecoveryPermissions,AccessibilityRepair,HelperRestore}. ShellContext contains po
 from scrcpy and retains their copyright and Apache-2.0 notices in its source file.
 core/src/main/kotlin/com/wangzan101/mika/core/device/shell/BuiltinShell.kt and UserProfile
 extracted from core/src/main/kotlin/com/wangzan101/mika/core/screen/uistate/LaunchChooser.kt.
+core/src/main/kotlin/com/wangzan101/mika/core/device/shell/ShizukuTransport.kt. SystemAction.kt
+is adapted to omit the unused SystemActionResult and its unrelated screen-engine dependencies.
