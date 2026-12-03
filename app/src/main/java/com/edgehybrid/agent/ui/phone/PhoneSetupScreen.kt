@@ -2,6 +2,12 @@ package com.edgehybrid.agent.ui.phone
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import com.edgehybrid.agent.phone.EmbeddedPhoneHelper
+import com.edgehybrid.agent.phone.EmbeddedDisplay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,14 +50,18 @@ fun PhoneSetupScreen() {
     var pairingPort by remember { mutableStateOf("") }
     var pairingCode by remember { mutableStateOf("") }
     var connectPort by remember { mutableStateOf("") }
+    val helper by EmbeddedPhoneHelper.shell.collectAsState()
+    val display by EmbeddedDisplay.display.collectAsState()
+    val frame by (display?.frames ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
+    LaunchedEffect(helper) { if (helper == null) EmbeddedDisplay.stop() }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Not connected. The embedded background-screen helper is not yet available.") }
+    var status by remember { mutableStateOf("Phone helper not connected.") }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Phone control setup", style = MaterialTheme.typography.titleLarge)
-        Text("Experimental: pair Edge itself with this phone's wireless debugging. This does not yet start the Mika helper or create a background screen.")
+        Text("Experimental: pair Edge with this phone, then start the helper and a background screen. Agent tools are not connected to the background screen yet.")
         Text("Enable Developer options and Wireless debugging. Open 'Pair device with pairing code' in Android Settings. Use split screen to keep the pairing dialog open while entering its port and code here.")
         OutlinedButton(onClick = {
             runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
@@ -113,6 +123,35 @@ fun PhoneSetupScreen() {
                 }
             }) { Text("Forget") }
         }
+        Button(enabled = !busy && helper == null && validPort(connectPort), onClick = {
+            val port = connectPort.toInt()
+            busy = true
+            scope.launch {
+                val result = runCatching { EmbeddedPhoneHelper.start(context, port) }
+                status = if (result.isSuccess) "Phone helper connected." else
+                    "Helper start failed (${result.exceptionOrNull()?.javaClass?.simpleName ?: "unknown"}). Check wireless debugging and try again."
+                busy = false
+            }
+        }) { Text("Start phone helper") }
+        Button(enabled = !busy && helper != null && display == null, onClick = {
+            busy = true
+            scope.launch {
+                val result = runCatching { EmbeddedDisplay.start(context) }
+                status = if (result.isSuccess) "Background screen created; waiting for a frame." else
+                    "Could not create background screen (${result.exceptionOrNull()?.javaClass?.simpleName ?: "unknown"})."
+                busy = false
+            }
+        }) { Text("Create background screen") }
+        OutlinedButton(enabled = !busy && (helper != null || display != null), onClick = {
+            busy = true
+            scope.launch {
+                EmbeddedDisplay.stop()
+                EmbeddedPhoneHelper.stop()
+                status = "Background screen and phone helper stopped."
+                busy = false
+            }
+        }) { Text("Stop background screen and helper") }
+        frame?.let { Image(it.asImageBitmap(), contentDescription = "Background screen preview", modifier = Modifier.fillMaxWidth()) }
         Text(status, style = MaterialTheme.typography.bodyMedium)
     }
 }

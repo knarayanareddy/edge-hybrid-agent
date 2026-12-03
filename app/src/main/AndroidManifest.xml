@@ -63,6 +63,12 @@
         android:theme="@style/Theme.EdgeHybridAgent"
         android:usesCleartextTraffic="false">
 
+        <provider
+            android:name=".phone.HelperHandoffProvider"
+            android:authorities="${applicationId}.helper"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
