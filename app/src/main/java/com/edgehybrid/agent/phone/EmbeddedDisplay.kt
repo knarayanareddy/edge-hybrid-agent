@@ -4,6 +4,9 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import com.wangzan101.mika.cap.phone.display.AgentDisplay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -15,6 +18,13 @@ object EmbeddedDisplay {
     private val mutex = Mutex()
     private val mutableDisplay = MutableStateFlow<AgentDisplay?>(null)
     val display = mutableDisplay.asStateFlow()
+
+    init {
+        // Keep cleanup active even after the user leaves the setup page.
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            EmbeddedPhoneHelper.shell.collect { if (it == null) stop() }
+        }
+    }
 
     suspend fun start(context: Context) = mutex.withLock {
         if (mutableDisplay.value != null) return@withLock

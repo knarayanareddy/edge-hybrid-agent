@@ -5,7 +5,6 @@ import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
 import com.edgehybrid.agent.phone.EmbeddedPhoneHelper
 import com.edgehybrid.agent.phone.EmbeddedDisplay
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +52,6 @@ fun PhoneSetupScreen() {
     val helper by EmbeddedPhoneHelper.shell.collectAsState()
     val display by EmbeddedDisplay.display.collectAsState()
     val frame by (display?.frames ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
-    LaunchedEffect(helper) { if (helper == null) EmbeddedDisplay.stop() }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Phone helper not connected.") }
     Column(

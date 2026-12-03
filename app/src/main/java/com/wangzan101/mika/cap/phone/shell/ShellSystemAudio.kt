@@ -102,6 +102,8 @@ internal class ShellSystemAudio(private val context: Context) {
         }.build()
     }
 
+    // REMOTE_SUBMIX is a privileged shell-only source absent from the public IntDef.
+    @SuppressLint("WrongConstant")
     private fun submix(): AudioRecord = AudioRecord.Builder().apply {
         if (Build.VERSION.SDK_INT >= 31) setContext(context)
         setAudioSource(MediaRecorder.AudioSource.REMOTE_SUBMIX); setAudioFormat(format()); setBufferSizeInBytes(bufferSize())
