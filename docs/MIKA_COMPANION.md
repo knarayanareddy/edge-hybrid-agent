@@ -20,3 +20,9 @@ Edge connects to the separately installed [Mika](https://github.com/wangzan101/M
 * Mika's USB mode turns off on reboot. Start it again, replace the token in Edge and retest. Stop access in Mika's notification/settings and disable the Edge switch to disconnect. Network, relay, custom ports, embedded helper, and background-display preview in Edge are not implemented.
 * The external task might outlive Edge cancellation or its agent iteration limit. Cancel through Mika or its MCP cancel tool; closing chat alone does not prove cancellation. Some progress updates require another model turn and existing Edge confirmations.
 * This integration has not been tested on an Android device or against a live Mika service in this environment. A successful mock test does not establish OEM, Android network-security, permission, lifecycle, or virtual-display behavior.
+
+## Embedded phone-control work
+
+In **Tools → Phone setup**, Edge now includes Mika's upstream wireless-debugging pairing and ADB connection components directly in its own APK. Pairing and the connection test are manual, opt-in and restricted to this device. The pairing code is not persisted, and the ADB identity is wrapped with Android Keystore. Use the separate pairing and connection ports shown by Android. The **Forget** button removes the local identity; also revoke the authorization in Android settings.
+
+This is a first integration milestone, **not the embedded Mika helper or background display**: a successful connection does not yet start a helper, grant the agent new automation tools, or produce a virtual screen. The companion route above is separate. The pairing flow and OEM compatibility still require testing on a physical phone; CI cannot prove wireless-debugging pairing.

@@ -3,3 +3,9 @@ d998e0f80a7384f23b32db9fc51de10285125843, path
 core/src/main/kotlin/com/wangzan101/mika/core/screen/observation/Untrusted.kt.
 Source: https://github.com/wangzan101/Mika
 Copyright and license are reproduced in this directory.
+
+Additional unmodified upstream files from the same revision:
+core/src/main/kotlin/com/wangzan101/mika/core/device/adb/*.kt
+core/src/main/kotlin/com/wangzan101/mika/core/workspace/AtomicFiles.kt
+app/src/main/java/com/wangzan101/mika/cap/phone/shell/adb/AndroidAdb.kt
+core/src/test/kotlin/com/wangzan101/mika/core/device/adb/AdbHostsTest.kt

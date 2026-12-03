@@ -3,6 +3,8 @@ package com.edgehybrid.agent.ui.tools
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +52,7 @@ fun ToolsRoute(
     var section by rememberSaveable { mutableStateOf(ToolsSection.DEVICE) }
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ToolsSection.entries.forEach { candidate ->
@@ -61,6 +63,7 @@ fun ToolsRoute(
                         when (candidate) {
                             ToolsSection.DEVICE -> "Device Tools"
                             ToolsSection.MCP -> "MCP Servers"
+                            ToolsSection.PHONE_SETUP -> "Phone setup"
                         }
                     )
                 }
@@ -70,6 +73,7 @@ fun ToolsRoute(
                         when (candidate) {
                             ToolsSection.DEVICE -> "Device Tools"
                             ToolsSection.MCP -> "MCP Servers"
+                            ToolsSection.PHONE_SETUP -> "Phone setup"
                         }
                     )
                 }
@@ -80,10 +84,11 @@ fun ToolsRoute(
     when (section) {
         ToolsSection.DEVICE -> DeviceToolsContent(viewModel)
         ToolsSection.MCP -> McpServersRoute()
+        ToolsSection.PHONE_SETUP -> com.edgehybrid.agent.ui.phone.PhoneSetupScreen()
     }
 }
 
-private enum class ToolsSection { DEVICE, MCP }
+private enum class ToolsSection { DEVICE, MCP, PHONE_SETUP }
 
 @Composable
 private fun DeviceToolsContent(viewModel: ToolsViewModel) {
