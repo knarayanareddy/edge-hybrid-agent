@@ -3,7 +3,7 @@ package com.edgehybrid.agent.jev
 import com.edgehybrid.agent.data.local.SecureKeyStore
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.header
@@ -74,7 +74,7 @@ class JevClient @Inject constructor(
         encodeDefaults = true
     }
 
-    private val httpClient = HttpClient(CIO) {
+    private val httpClient = HttpClient(Android) {
         install(ContentNegotiation) { json(json) }
         install(HttpTimeout) {
             // Jev reports 70–500 ms end to end, so a 5 s ceiling is generous while still

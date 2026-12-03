@@ -420,7 +420,7 @@ class AgentOrchestrator @Inject constructor(
     }
 
     private fun Exception.toUserMessage(): String =
-        when (this) {
+        if (CertificateFailure.detected(this)) CertificateFailure.USER_MESSAGE else when (this) {
             is ProviderHttpException -> when (statusCode) {
                 401, 403 -> "The cloud provider rejected the application credentials."
                 429 -> "The cloud provider is rate limiting requests. Try again shortly."
