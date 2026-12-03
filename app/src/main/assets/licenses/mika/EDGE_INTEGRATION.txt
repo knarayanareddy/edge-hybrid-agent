@@ -24,3 +24,5 @@ app/src/main/java/com/wangzan101/mika/cap/BlockingReads.kt, and core DeviceAcces
 screen/uistate/{AppCopies,PressKeys,SystemAction}, tool/LinkPolicy and device/shell/{DevtoolsSocket,
 RecoveryPermissions,AccessibilityRepair,HelperRestore}. ShellContext contains portions adapted
 from scrcpy and retains their copyright and Apache-2.0 notices in its source file.
+core/src/main/kotlin/com/wangzan101/mika/core/device/shell/BuiltinShell.kt and UserProfile
+extracted from core/src/main/kotlin/com/wangzan101/mika/core/screen/uistate/LaunchChooser.kt.
