@@ -395,7 +395,7 @@ jobs:
           for name, env, url, model in tests:
               key = os.environ.get(env, '').strip()
               if not key:
-                  print(f'{name}: key not configured', flush=True)
+                  print(f'::notice::{name}: key not configured', flush=True)
                   continue
               payload = json.dumps({
                   'model': model,
@@ -414,14 +414,14 @@ jobs:
                       body = response.read(65536)
                       parsed = json.loads(body)
                       choices = parsed.get('choices', []) if isinstance(parsed, dict) else []
-                      print(f'{name}: HTTP {response.status}; completion choices present: {bool(choices)}', flush=True)
+                      print(f'::notice::{name}: HTTP {response.status}; completion choices present: {bool(choices)}', flush=True)
               except urllib.error.HTTPError as error:
                   body = error.read(65536).decode('utf-8', 'replace').lower()
                   reason = ('tool endpoint unavailable' if 'tool' in body and ('endpoint' in body or 'support' in body)
                             else 'privacy or data policy' if 'privacy' in body or 'data policy' in body
                             else 'no eligible endpoint' if 'no endpoint' in body
                             else 'unclassified provider error')
-                  print(f'{name}: HTTP {error.code}; {reason}', flush=True)
+                  print(f'::notice::{name}: HTTP {error.code}; {reason}', flush=True)
               except Exception as error:
-                  print(f'{name}: request failed ({type(error).__name__})', flush=True)
+                  print(f'::notice::{name}: request failed ({type(error).__name__})', flush=True)
           PY
