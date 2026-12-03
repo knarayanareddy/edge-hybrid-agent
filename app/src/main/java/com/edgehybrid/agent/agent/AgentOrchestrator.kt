@@ -425,6 +425,7 @@ class AgentOrchestrator @Inject constructor(
                 401, 403 -> "The cloud provider rejected the application credentials."
                 429 -> "The cloud provider is rate limiting requests. Try again shortly."
                 503 -> "The cloud provider is temporarily overloaded. Try again shortly."
+                404 -> ProviderNotFoundMessage.describe(provider, responseSnippet)
                 else -> "The cloud provider returned HTTP $statusCode."
             }
 

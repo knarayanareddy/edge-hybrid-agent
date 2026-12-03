@@ -68,7 +68,8 @@ class AgentDisconnectedException(
 
 class ProviderHttpException(
     val statusCode: Int,
-    val responseSnippet: String
+    val responseSnippet: String,
+    val provider: String? = null
 ) : RuntimeException("Cloud provider returned HTTP $statusCode")
 
 class ProviderProtocolException(
@@ -287,7 +288,8 @@ class CloudInferenceEngine @Inject constructor(
 
                         throw ProviderHttpException(
                             statusCode = statusCode,
-                            responseSnippet = bodySnippet
+                            responseSnippet = bodySnippet,
+                            provider = currentProvider
                         )
                     }
 
