@@ -1,0 +1,34 @@
+Mika integration: Untrusted.kt is copied unmodified from Mika at commit
+d998e0f80a7384f23b32db9fc51de10285125843, path
+core/src/main/kotlin/com/wangzan101/mika/core/screen/observation/Untrusted.kt.
+Source: https://github.com/wangzan101/Mika
+Copyright and license are reproduced in this directory.
+
+Additional unmodified upstream files from the same revision:
+core/src/main/kotlin/com/wangzan101/mika/core/device/adb/*.kt
+core/src/main/kotlin/com/wangzan101/mika/core/workspace/AtomicFiles.kt
+app/src/main/java/com/wangzan101/mika/cap/phone/shell/adb/AndroidAdb.kt
+core/src/test/kotlin/com/wangzan101/mika/core/device/adb/AdbHostsTest.kt
+
+Additional unmodified upstream helper and display components from the same revision:
+app/src/main/aidl/com/wangzan101/mika/shell/IMikaShell.aidl
+app/src/main/java/com/wangzan101/mika/cap/phone/display/{AgentDisplay,DisplayFrame,DisplayFrameGeometry,FrameMath}.kt
+app/src/main/java/com/wangzan101/mika/media/StridedFrame.kt
+core/src/main/kotlin/com/wangzan101/mika/core/device/shell/HelperHandoff.kt
+core/src/test/kotlin/com/wangzan101/mika/core/device/shell/HelperHandoffTest.kt
+app/src/test/java/com/wangzan101/mika/cap/phone/display/{DisplayFrameGeometryTest,FrameMathTest}.kt
+
+Additional upstream components from the same revision: the shell service and helper entry point
+under app/src/main/java/com/wangzan101/mika/cap/phone/shell/ and .../mika/shell/HelperMain.kt,
+app/src/main/java/com/wangzan101/mika/cap/BlockingReads.kt, and core DeviceAccess,
+screen/uistate/{AppCopies,PressKeys,SystemAction}, tool/LinkPolicy and device/shell/{DevtoolsSocket,
+RecoveryPermissions,AccessibilityRepair,HelperRestore}. ShellContext contains portions adapted
+from scrcpy and retains their copyright and Apache-2.0 notices in its source file.
+core/src/main/kotlin/com/wangzan101/mika/core/device/shell/BuiltinShell.kt and UserProfile
+extracted from core/src/main/kotlin/com/wangzan101/mika/core/screen/uistate/LaunchChooser.kt.
+core/src/main/kotlin/com/wangzan101/mika/core/device/shell/ShizukuTransport.kt. SystemAction.kt
+is adapted to omit the unused SystemActionResult and its unrelated screen-engine dependencies.
+ShellSystemAudio.kt is adapted with a narrowly scoped Android lint annotation for its privileged
+REMOTE_SUBMIX source; the audio capture functionality is not exposed through Edge tools.
+ShellInputOps.kt is adapted to restrict tap to owned displays and to refuse untargeted key
+fallbacks, which can otherwise reach the physical foreground screen.

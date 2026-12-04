@@ -4,6 +4,7 @@
     <!-- Network Connectivity -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Foreground Services for Uninterrupted Multi-step Agent & MCP Execution -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -24,6 +25,10 @@
 
     <!-- Android 11+ Package Visibility Queries for Native Action Intent Dispatch -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="smsto" />
@@ -53,6 +58,7 @@
     </queries>
 
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:name=".EdgeHybridApplication"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
@@ -60,6 +66,20 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.EdgeHybridAgent"
         android:usesCleartextTraffic="false">
+
+        <provider
+            android:name=".phone.HelperHandoffProvider"
+            android:authorities="${applicationId}.helper"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <receiver
+            android:name=".phone.PairingNotificationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.edgehybrid.agent.ACTION_ADB_PAIR_CODE" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".MainActivity"

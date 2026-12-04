@@ -60,6 +60,11 @@ class AgentOrchestrator @Inject constructor(
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (exception: Exception) {
+            android.util.Log.e(
+                "AgentOrchestrator",
+                "Agent loop failed: ${exception.javaClass.simpleName}: ${exception.message}",
+                exception
+            )
             // A provider 4xx means the REQUEST was wrong, which is durable and
             // teachable: a bad model id or a malformed body stays wrong until
             // something changes. 5xx/429 are the server being briefly unwell and are
@@ -111,6 +116,10 @@ class AgentOrchestrator @Inject constructor(
         } else {
             toolGateway.pruneCatalogFor(intentPrompt, fullCatalog)
         }
+        android.util.Log.i(
+            "AgentOrchestrator",
+            "Tools sent (${catalog.definitions.size}): ${catalog.definitions.map { it.function.name }}"
+        )
         val aggregateUsage = UsageAccumulator()
         val emittedAssistantText = StringBuilder()
         val startedAtNanos = clock.nowNanos()
@@ -281,6 +290,10 @@ class AgentOrchestrator @Inject constructor(
             )
 
             val outcome = runGatedToolCall(call, catalog)
+            android.util.Log.i(
+                "AgentOrchestrator",
+                "Tool ${call.function.name} -> isError=${outcome.isError}, content=${outcome.content.take(300)}"
+            )
 
             emit(
                 AgentStreamEvent.ToolExecutionCompleted(
@@ -427,7 +440,10 @@ class AgentOrchestrator @Inject constructor(
             is java.io.IOException ->
                 "The network is unavailable. Check connectivity and retry."
 
-            else -> "The agent could not complete the request."
+            is ProviderProtocolException ->
+                "The model returned an unexpected response (${message ?: "protocol error"})."
+
+            else -> "The agent could not complete the request (${this.javaClass.simpleName}: ${message?.take(80) ?: "unknown"})."
         }
 
     private class UsageAccumulator {

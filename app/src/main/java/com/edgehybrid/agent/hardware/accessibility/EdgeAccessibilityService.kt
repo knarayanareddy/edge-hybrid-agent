@@ -28,6 +28,9 @@ class EdgeAccessibilityService : AccessibilityService() {
     }
 
     private val cachedNodes = ConcurrentHashMap<Int, AccessibilityNodeInfo>()
+    private val backgroundNodes = HashMap<Int, AccessibilityNodeInfo>()
+    private var backgroundDisplayId = -1
+
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -56,6 +59,57 @@ class EdgeAccessibilityService : AccessibilityService() {
 
     private fun clearCachedNodes() {
         cachedNodes.clear()
+        synchronized(backgroundNodes) { backgroundNodes.clear(); backgroundDisplayId = -1 }
+    }
+
+    fun clearBackgroundSnapshot() = synchronized(backgroundNodes) {
+        backgroundNodes.clear()
+        backgroundDisplayId = -1
+    }
+
+    /** Inspect only the explicitly selected display; never fall back to the active window. */
+    fun inspectDisplay(displayId: Int): List<ScreenElement>? = synchronized(backgroundNodes) {
+        backgroundNodes.clear()
+        backgroundDisplayId = -1
+        if (displayId <= 0) return@synchronized null
+        val windows = windowsOnAllDisplays[displayId] ?: return@synchronized null
+        val list = mutableListOf<ScreenElement>()
+        fun walk(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 40 || list.size >= 500) return
+            if (node.isVisibleToUser) {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                val text = if (node.isPassword) "" else node.text?.toString().orEmpty()
+                val desc = if (node.isPassword) "" else node.contentDescription?.toString().orEmpty()
+                if (bounds.width() > 0 && bounds.height() > 0 &&
+                    (text.isNotBlank() || desc.isNotBlank() || node.isClickable || node.isEditable || node.isCheckable)) {
+                    val id = list.size + 1
+                    backgroundNodes[id] = node
+                    list.add(ScreenElement(id, node.className?.toString().orEmpty(), text,
+                        desc.takeIf { it.isNotBlank() }, ScreenBounds.fromRect(bounds), node.isClickable,
+                        node.isEditable, node.isCheckable, node.isChecked, node.viewIdResourceName))
+                }
+            }
+            for (i in 0 until node.childCount.coerceAtMost(500)) node.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        windows.forEach { it.root?.let { root -> walk(root, 0) } }
+        backgroundDisplayId = displayId
+        list
+    }
+
+    /** Node IDs belong to the most recent snapshot of this same display. */
+    fun backgroundNodeAction(displayId: Int, id: Int?, text: String?): Boolean = synchronized(backgroundNodes) {
+        if (displayId <= 0 || displayId != backgroundDisplayId) return@synchronized false
+        val windows = windowsOnAllDisplays[displayId] ?: return@synchronized false
+        val node = if (id != null) backgroundNodes[id] else backgroundNodes.values.firstOrNull { it.isFocused && it.isEditable }
+        if (node == null || windows.none { it.id == node.windowId } || !node.refresh()) return@synchronized false
+        if (text != null) {
+            if (!node.isEditable) return@synchronized false
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } else {
+            if (!node.isClickable) return@synchronized false
+            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
     }
 
     /**

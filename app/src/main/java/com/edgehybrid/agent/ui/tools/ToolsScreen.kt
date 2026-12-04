@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edgehybrid.agent.ui.components.ActionConfirmationDialog
 import androidx.compose.foundation.layout.Row
 import com.edgehybrid.agent.ui.mcp.McpServersRoute
+import com.edgehybrid.agent.ui.phone.PhoneSetupScreen
 
 /**
  * Manual tool console.
@@ -50,28 +51,37 @@ fun ToolsRoute(
     var section by rememberSaveable { mutableStateOf(ToolsSection.DEVICE) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            ToolsSection.entries.forEach { candidate ->
-                val selected = candidate == section
-                if (selected) {
-                    Button(onClick = { section = candidate }) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                ToolsSection.entries.forEach { candidate ->
+                    val selected = candidate == section
+                    Surface(
+                        onClick = { section = candidate },
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (selected) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
+                        shadowElevation = if (selected) 1.dp else 0.dp,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text(
-                            when (candidate) {
-                                ToolsSection.DEVICE -> "Device Tools"
-                                ToolsSection.MCP -> "MCP Servers"
-                            }
-                        )
-                    }
-                } else {
-                    OutlinedButton(onClick = { section = candidate }) {
-                        Text(
-                            when (candidate) {
-                                ToolsSection.DEVICE -> "Device Tools"
-                                ToolsSection.MCP -> "MCP Servers"
-                            }
+                            text = when (candidate) {
+                                ToolsSection.DEVICE -> "Device"
+                                ToolsSection.MCP -> "MCP"
+                                ToolsSection.PHONE -> "Phone"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
                 }
@@ -81,11 +91,12 @@ fun ToolsRoute(
         when (section) {
             ToolsSection.DEVICE -> DeviceToolsContent(viewModel)
             ToolsSection.MCP -> McpServersRoute()
+            ToolsSection.PHONE -> PhoneSetupScreen()
         }
     }
 }
 
-private enum class ToolsSection { DEVICE, MCP }
+private enum class ToolsSection { DEVICE, MCP, PHONE }
 
 @Composable
 private fun DeviceToolsContent(viewModel: ToolsViewModel) {

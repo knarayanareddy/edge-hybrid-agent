@@ -3,7 +3,7 @@ package com.edgehybrid.agent.agent
 import kotlinx.coroutines.delay
 
 data class AgentPolicy(
-    val maxIterations: Int = 6,
+    val maxIterations: Int = 20,
     val providerMaxRetries: Int = 3,
     val initialBackoffMs: Long = 1_000L,
     val backoffFactor: Double = 2.0,

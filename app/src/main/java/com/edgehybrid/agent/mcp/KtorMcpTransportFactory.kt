@@ -1,7 +1,7 @@
 package com.edgehybrid.agent.mcp
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
@@ -35,7 +35,7 @@ class KtorMcpTransportFactory @Inject constructor() {
     fun getSessionId(serverId: String): String? = sessionIds[serverId]
 
     fun createClient(config: McpServerConfig): HttpClient {
-        return HttpClient(CIO) {
+        return HttpClient(Android) {
             install(ContentNegotiation) {
                 json(json)
             }

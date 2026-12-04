@@ -21,7 +21,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
@@ -72,7 +72,9 @@ object AgentInfrastructureModule {
     @Provides
     @Singleton
     fun provideHttpClient(json: Json): HttpClient =
-        HttpClient(CIO) {
+        // Android's native TLS stack performs hostname-aware trust checks required by
+        // network_security_config's loopback exception.
+        HttpClient(Android) {
             expectSuccess = false
             followRedirects = true
 

@@ -95,8 +95,9 @@ class ToolGateway @Inject constructor(
             candidates = candidates,
             limit = MAX_TOOLS_AFTER_PRUNING
         )
+        if (selection.isEmpty()) return catalog
 
-        return catalog.prunedFor(selection, MAX_TOOLS_AFTER_PRUNING)
+        return catalog.prunedFor(selection + PINNED_SCREEN_TOOLS, MAX_TOOLS_AFTER_PRUNING)
     }
 
     private companion object {
@@ -108,6 +109,16 @@ class ToolGateway @Inject constructor(
 
         /** Option rubrics stay terse; these are hints, not documentation. */
         const val MAX_DESCRIPTION_CHARS = 120
+
+        /** Core screen/Mika tools never stripped by JEV pruning. */
+        val PINNED_SCREEN_TOOLS = listOf(
+            "open_app",
+            "get_screen_elements",
+            "click_screen_element",
+            "type_screen_text",
+            "scroll_screen",
+            "perform_system_key"
+        )
     }
     suspend fun loadCatalog(): ToolCatalog {
         val localDefinitions = skillLoader.listTools()

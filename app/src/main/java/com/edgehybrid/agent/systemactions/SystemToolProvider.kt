@@ -36,8 +36,16 @@ import kotlinx.serialization.json.add
 class SystemToolProvider(
     private val systemActions: SystemActionHandler,
     private val samsungActions: SamsungActions,
-    private val skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry? = null
+    private val skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry? = null,
+    private val screenObservation: com.edgehybrid.agent.hardware.accessibility.ScreenObservationPort =
+        com.edgehybrid.agent.hardware.accessibility.ForegroundScreenObservation,
+    private val backgroundTools: com.edgehybrid.agent.phone.BackgroundToolBackend =
+        com.edgehybrid.agent.phone.NoBackgroundTools
 ) {
+
+    /** For built-in app-opening aliases dispatched by SkillLoader through the same gateway. */
+    fun interceptBackground(name: String, args: JsonObject): ToolExecutionOutcome? =
+        com.edgehybrid.agent.phone.BackgroundToolRouter.intercept(backgroundTools, name, args)
 
     /** Tool name constants, kept in one block so they cannot drift. */
     object Names {
@@ -268,6 +276,7 @@ class SystemToolProvider(
      */
     fun execute(name: String, arguments: JsonObject): ToolExecutionOutcome? {
         if (name !in toolNames()) return null
+        com.edgehybrid.agent.phone.BackgroundToolRouter.intercept(backgroundTools, name, arguments)?.let { return it }
 
         return when (name) {
             Names.GET_BATTERY -> ok("battery", systemActions.batteryStatus().toString())
@@ -537,7 +546,7 @@ class SystemToolProvider(
     )
 
     private fun executeGetScreenElements(): ToolExecutionOutcome {
-        val service = com.edgehybrid.agent.hardware.accessibility.EdgeAccessibilityService.instance
+        val elements = screenObservation.observe()
             ?: return ToolExecutionOutcome(
                 buildJsonObject {
                     put("error", "Accessibility service is not active.")
@@ -546,7 +555,6 @@ class SystemToolProvider(
                 isError = true
             )
 
-        val elements = service.inspectScreen()
         return buildJsonObject {
             put("count", elements.size)
             put(
