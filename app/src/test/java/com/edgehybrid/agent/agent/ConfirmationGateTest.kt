@@ -83,10 +83,10 @@ class ConfirmationGateTest {
         assertTrue(policy.isAutoApproved("calculate_math"))
         assertTrue(policy.isAutoApproved("search_contacts"))
         assertTrue(policy.isAutoApproved("live_web_search"))
-        assertTrue(policy.isAutoApproved("read_clipboard"))
-        assertTrue(policy.isAutoApproved("read_device_file"))
-        assertTrue(policy.isAutoApproved("list_device_files"))
         assertTrue(policy.isAutoApproved("vibrate_device"))
+        assertFalse(policy.isAutoApproved("read_clipboard"))
+        assertFalse(policy.isAutoApproved("read_device_file"))
+        assertFalse(policy.isAutoApproved("list_device_files"))
     }
 
     @Test
@@ -292,5 +292,64 @@ class ConfirmationGateTest {
         val (_, _, gateway) = gateWith(loader)
         val catalog: ToolCatalog = gateway.loadCatalog()
         assertTrue(catalog.definitions.isEmpty())
+    }
+
+    @Test
+    fun `remote prefix grant does not auto-approve other tools with same prefix`() {
+        val loader = RecordingLoader()
+        val registry = ActionConfirmationRegistry()
+        val gateway = ToolGateway(
+            loader,
+            com.edgehybrid.agent.tool.emptyMcpRouter(DisabledMcpClient),
+            DisabledMcpClient,
+            NoJev
+        )
+        val permissionStore = com.edgehybrid.agent.plugins.PluginPermissionStore()
+        permissionStore.setTrustLevel(
+            "foo",
+            com.edgehybrid.agent.plugins.PluginPermissionStore.TrustLevel.ALWAYS_ALLOW
+        )
+        val gate = ConfirmationGate(
+            policy = ToolConfirmationPolicy(),
+            registry = registry,
+            skillLoader = loader,
+            toolGateway = gateway,
+            jevSafetyGate = com.edgehybrid.agent.jev.JevSafetyGate(NoJev),
+            permissionStore = permissionStore
+        )
+
+        val result = gate.gate(call("foo_delete_everything"), isRemote = true)
+        assertTrue(
+            "Prefix grant on 'foo' must not auto-approve 'foo_delete_everything'",
+            result is ConfirmationGate.GateResult.NeedsApproval
+        )
+    }
+
+    @Test
+    fun `plugin DENY trust level rejects execution`() {
+        val loader = RecordingLoader()
+        val registry = ActionConfirmationRegistry()
+        val gateway = ToolGateway(
+            loader,
+            com.edgehybrid.agent.tool.emptyMcpRouter(DisabledMcpClient),
+            DisabledMcpClient,
+            NoJev
+        )
+        val permissionStore = com.edgehybrid.agent.plugins.PluginPermissionStore()
+        permissionStore.setTrustLevel(
+            "my_plugin_op",
+            com.edgehybrid.agent.plugins.PluginPermissionStore.TrustLevel.DENY
+        )
+        val gate = ConfirmationGate(
+            policy = ToolConfirmationPolicy(),
+            registry = registry,
+            skillLoader = loader,
+            toolGateway = gateway,
+            jevSafetyGate = com.edgehybrid.agent.jev.JevSafetyGate(NoJev),
+            permissionStore = permissionStore
+        )
+
+        val result = gate.gate(call("my_plugin_op"), isPlugin = true)
+        assertTrue(result is ConfirmationGate.GateResult.Rejected)
     }
 }

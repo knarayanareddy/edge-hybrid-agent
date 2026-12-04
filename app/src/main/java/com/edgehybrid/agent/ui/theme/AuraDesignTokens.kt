@@ -22,46 +22,41 @@ import androidx.compose.ui.graphics.Color
  */
 object AuraTokens {
 
-    // ---- Accent ----------------------------------------------------------
-    // A single restrained blue-violet. Used for the primary action, the active
-    // nav item, focus rings, and selection. Never for large fills.
-    val Accent = Color(0xFF5B5BD6)
-    val AccentHover = Color(0xFF4A4AC4)
-    val AccentPressed = Color(0xFF3D3DAE)
+    // ---- Accent (Apple System Blue / Cobalt) -----------------------------
+    val Accent = Color(0xFF007AFF)
+    val AccentHover = Color(0xFF0062CC)
+    val AccentPressed = Color(0xFF004EA2)
     val OnAccent = Color(0xFFFFFFFF)
 
-    /** Low-emphasis accent wash for selected rows and chips. */
-    val AccentSubtle = Color(0xFFEDEDFB)
-    val AccentSubtleDark = Color(0xFF262655)
+    /** Low-emphasis wash for selected rows and chips. */
+    val AccentSubtle = Color(0xFFE5F1FF)
+    val AccentSubtleDark = Color(0xFF142B47)
 
-    // ---- Light surfaces --------------------------------------------------
-    // Near-white with a faint cool cast: paper, not plastic.
-    val CanvasLight = Color(0xFFFFFFFF)
-    val SurfaceLight = Color(0xFFFAFAFC)
-    val SurfaceRaisedLight = Color(0xFFF2F2F7)
-    val SurfaceSunkenLight = Color(0xFFEFEFF4)
+    // ---- Light surfaces (Apple iOS grouped #F2F2F7 + #FFFFFF cards) ------
+    val CanvasLight = Color(0xFFF2F2F7)
+    val SurfaceLight = Color(0xFFFFFFFF)
+    val SurfaceRaisedLight = Color(0xFFFFFFFF)
+    val SurfaceSunkenLight = Color(0xFFE5E5EA)
 
-    // ---- Dark surfaces ---------------------------------------------------
-    // Apple's dark greys are slightly blue, never pure black — pure black makes
-    // elevation unreadable and causes halation on OLED.
-    val CanvasDark = Color(0xFF0E0E11)
-    val SurfaceDark = Color(0xFF16161A)
-    val SurfaceRaisedDark = Color(0xFF1E1E24)
-    val SurfaceSunkenDark = Color(0xFF121216)
+    // ---- Dark surfaces (Apple iOS #000000 + #1C1C1E cards) ---------------
+    val CanvasDark = Color(0xFF000000)
+    val SurfaceDark = Color(0xFF1C1C1E)
+    val SurfaceRaisedDark = Color(0xFF2C2C2E)
+    val SurfaceSunkenDark = Color(0xFF1C1C1E)
 
     // ---- Text ------------------------------------------------------------
-    val TextPrimaryLight = Color(0xFF15151A)
-    val TextSecondaryLight = Color(0xFF63636E)
-    val TextTertiaryLight = Color(0xFF8E8E99)
-    val TextPrimaryDark = Color(0xFFF2F2F7)
-    val TextSecondaryDark = Color(0xFFA0A0AB)
-    val TextTertiaryDark = Color(0xFF6E6E79)
+    val TextPrimaryLight = Color(0xFF000000)
+    val TextSecondaryLight = Color(0xFF6C6C70)
+    val TextTertiaryLight = Color(0xFF8E8E93)
+    val TextPrimaryDark = Color(0xFFFFFFFF)
+    val TextSecondaryDark = Color(0xFF8E8E93)
+    val TextTertiaryDark = Color(0xFF636366)
 
     // ---- Lines -----------------------------------------------------------
-    val SeparatorLight = Color(0x1A000000)
-    val SeparatorDark = Color(0x1FFFFFFF)
-    val BorderLight = Color(0xFFE0E0E6)
-    val BorderDark = Color(0xFF2A2A32)
+    val SeparatorLight = Color(0x1F000000)
+    val SeparatorDark = Color(0x29FFFFFF)
+    val BorderLight = Color(0xFFD1D1D6)
+    val BorderDark = Color(0xFF38383A)
 
     // ---- Semantic --------------------------------------------------------
     val Success = Color(0xFF1F9D55)

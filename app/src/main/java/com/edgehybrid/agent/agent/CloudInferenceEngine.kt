@@ -237,21 +237,19 @@ class CloudInferenceEngine @Inject constructor(
                             hasFallenBackFrom402 = true
                             val geminiKey = keyStore?.getGeminiApiKey()?.trim().orEmpty()
                             if (currentProvider == com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_OPENROUTER && geminiKey.isNotBlank()) {
+                                val fallbackModel = com.edgehybrid.agent.data.local.SecureKeyStore.DEFAULT_GOOGLE_AI_STUDIO_MODEL
                                 android.util.Log.w(
                                     "CloudInferenceEngine",
-                                    "All OpenRouter keys exhausted (402). Auto-switching to configured Google AI Studio with free gemini-3.8-flash"
+                                    "All OpenRouter keys exhausted (402). Auto-switching to configured Google AI Studio with $fallbackModel"
                                 )
                                 currentProvider = com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_GOOGLE_AI_STUDIO
-                                keyStore?.setPreferredProvider(currentProvider)
-                                keyStore?.setSelectedCloudModel("gemini-3.8-flash")
-                                currentRequest = currentRequest.copy(model = "gemini-3.8-flash")
+                                currentRequest = currentRequest.copy(model = fallbackModel)
                                 throw RetryableProviderStatus(statusCode = 402, delayMs = 100L)
                             } else if (!currentRequest.model.endsWith(":free")) {
                                 android.util.Log.w(
                                     "CloudInferenceEngine",
                                     "All OpenRouter keys exhausted (402). Auto-switching to multimodal free model $FREE_FALLBACK_MODEL"
                                 )
-                                keyStore?.setSelectedCloudModel(FREE_FALLBACK_MODEL)
                                 currentRequest = currentRequest.copy(model = FREE_FALLBACK_MODEL)
                                 throw RetryableProviderStatus(statusCode = 402, delayMs = 100L)
                             }
@@ -259,7 +257,7 @@ class CloudInferenceEngine @Inject constructor(
 
                         throw ProviderHttpException(
                             statusCode = 402,
-                            responseSnippet = "OpenRouter balance is $0.00 across all keys (HTTP 402 Payment Required). Please select a free model (e.g. google/gemini-2.0-flash-exp:free) or top up credits."
+                            responseSnippet = "OpenRouter balance is $0.00 across all keys (HTTP 402 Payment Required). Please select a free model (e.g. openrouter/free) or top up credits."
                         )
                     }
 
@@ -271,6 +269,23 @@ class CloudInferenceEngine @Inject constructor(
                             .take(512)
 
                         android.util.Log.e("CloudInferenceEngine", "HTTP $statusCode: $bodySnippet")
+
+                        // Failover from OpenRouter to Google AI Studio when a Gemini key is configured
+                        val geminiKey = keyStore?.getGeminiApiKey()?.trim().orEmpty()
+                        if (currentProvider == com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_OPENROUTER &&
+                            !hasFallenBackFrom402 &&
+                            geminiKey.isNotBlank()
+                        ) {
+                            hasFallenBackFrom402 = true
+                            val fallbackModel = com.edgehybrid.agent.data.local.SecureKeyStore.DEFAULT_GOOGLE_AI_STUDIO_MODEL
+                            android.util.Log.w(
+                                "CloudInferenceEngine",
+                                "OpenRouter returned HTTP $statusCode ($bodySnippet). Auto-falling back to Google AI Studio ($fallbackModel)"
+                            )
+                            currentProvider = com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_GOOGLE_AI_STUDIO
+                            currentRequest = currentRequest.copy(model = fallbackModel)
+                            throw RetryableProviderStatus(statusCode = statusCode, delayMs = 100L)
+                        }
 
                         // Failover from Google AI Studio to OpenRouter free tier on any HTTP error
                         if (currentProvider == com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_GOOGLE_AI_STUDIO && !hasFallenBackFrom402) {
@@ -325,6 +340,22 @@ class CloudInferenceEngine @Inject constructor(
                         currentProvider = com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_OPENROUTER
                         currentKeyIndex = 0
                         currentRequest = currentRequest.copy(model = FREE_FALLBACK_MODEL)
+                        retryCount = 0
+                        continue
+                    }
+                    val geminiKey = keyStore?.getGeminiApiKey()?.trim().orEmpty()
+                    if (currentProvider == com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_OPENROUTER &&
+                        !hasFallenBackFrom402 &&
+                        geminiKey.isNotBlank()
+                    ) {
+                        hasFallenBackFrom402 = true
+                        val fallbackModel = com.edgehybrid.agent.data.local.SecureKeyStore.DEFAULT_GOOGLE_AI_STUDIO_MODEL
+                        android.util.Log.w(
+                            "CloudInferenceEngine",
+                            "OpenRouter retries exhausted. Auto-falling back to Google AI Studio ($fallbackModel)"
+                        )
+                        currentProvider = com.edgehybrid.agent.data.local.SecureKeyStore.PROVIDER_GOOGLE_AI_STUDIO
+                        currentRequest = currentRequest.copy(model = fallbackModel)
                         retryCount = 0
                         continue
                     }
@@ -455,7 +486,7 @@ class CloudInferenceEngine @Inject constructor(
     }
 
     companion object {
-        const val FREE_FALLBACK_MODEL = "google/gemma-4-31b-it:free"
+        const val FREE_FALLBACK_MODEL = "openrouter/free"
     }
 }
 

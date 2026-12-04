@@ -265,14 +265,13 @@ fun ChatScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface
-    ) { innerPadding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding()
+            modifier = Modifier.fillMaxSize()
         ) {
             if (state.isGenerating) {
                 LinearProgressIndicator(
@@ -318,6 +317,7 @@ fun ChatScreen(
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -329,8 +329,6 @@ fun ChatScreen(
                     )
                 }
             }
-
-            HorizontalDivider()
 
             MessageComposer(
                 draft = draft,
@@ -601,12 +599,12 @@ private fun MessageBubble(
         }
         Surface(
             color = if (isUser) {
-                MaterialTheme.colorScheme.primaryContainer
+                MaterialTheme.colorScheme.primary
             } else {
                 Color.Transparent
             },
             contentColor = if (isUser) {
-                MaterialTheme.colorScheme.onPrimaryContainer
+                MaterialTheme.colorScheme.onPrimary
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -802,13 +800,12 @@ private fun MessageComposer(
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(26.dp),
             border = androidx.compose.foundation.BorderStroke(
-                1.dp,
+                0.5.dp,
                 MaterialTheme.colorScheme.outlineVariant
             ),
-            shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

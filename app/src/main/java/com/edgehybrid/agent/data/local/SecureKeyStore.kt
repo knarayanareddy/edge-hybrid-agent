@@ -321,9 +321,9 @@ class SecureKeyStore @Inject constructor(
         const val PROVIDER_OPENROUTER = "openrouter"
         const val PROVIDER_GOOGLE_AI_STUDIO = "google_ai_studio"
 
-        const val DEFAULT_CLOUD_MODEL = "gemini-3.8-flash"
+        const val DEFAULT_CLOUD_MODEL = "openrouter/free"
         /** Google AI Studio model ID (no provider prefix) */
-        const val DEFAULT_GOOGLE_AI_STUDIO_MODEL = "gemini-3.8-flash"
+        const val DEFAULT_GOOGLE_AI_STUDIO_MODEL = "gemini-3.5-flash"
         const val DEFAULT_OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1"
         /** Google AI Studio OpenAI-compatible endpoint (requires ?key=API_KEY) */
         const val DEFAULT_GOOGLE_AI_STUDIO_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai"

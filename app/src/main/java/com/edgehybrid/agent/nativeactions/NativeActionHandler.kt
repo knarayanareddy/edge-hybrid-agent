@@ -508,14 +508,23 @@ class NativeActionHandler @Inject constructor(
         launchExternalIntent(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
     }
 
+    private fun agentFilesDir(): java.io.File =
+        java.io.File(context.filesDir, "agent_files").apply { mkdirs() }
+
+    private fun resolveAgentFile(fileName: String): java.io.File? {
+        val safeName = fileName.trim().replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        if (safeName.isEmpty() || safeName == "." || safeName == "..") return null
+        return java.io.File(agentFilesDir(), safeName)
+    }
+
     suspend fun readDeviceFile(fileName: String): String = withContext(Dispatchers.IO) {
         try {
-            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val target = java.io.File(context.filesDir, safeName)
-            if (target.exists()) {
+            val target = resolveAgentFile(fileName)
+                ?: return@withContext "Invalid file name."
+            if (target.exists() && target.isFile) {
                 target.readText().take(16384)
             } else {
-                "File '$safeName' not found in device storage."
+                "File '${target.name}' not found in device storage."
             }
         } catch (e: Exception) {
             "Error reading file: ${e.message}"
@@ -524,8 +533,7 @@ class NativeActionHandler @Inject constructor(
 
     suspend fun writeDeviceFile(fileName: String, content: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val target = java.io.File(context.filesDir, safeName)
+            val target = resolveAgentFile(fileName) ?: return@withContext false
             target.writeText(content)
             true
         } catch (_: Exception) {
@@ -535,8 +543,8 @@ class NativeActionHandler @Inject constructor(
 
     suspend fun listDeviceFiles(): List<String> = withContext(Dispatchers.IO) {
         try {
-            context.filesDir.listFiles()
-                ?.filter { it.isFile && !it.name.endsWith(".db") && !it.name.endsWith(".db-wal") }
+            agentFilesDir().listFiles()
+                ?.filter { it.isFile }
                 ?.map { "${it.name} (${it.length()} bytes)" }
                 ?: emptyList()
         } catch (_: Exception) {

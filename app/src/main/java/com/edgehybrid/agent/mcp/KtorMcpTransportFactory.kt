@@ -10,7 +10,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,13 +26,13 @@ class KtorMcpTransportFactory @Inject constructor() {
         encodeDefaults = true
     }
 
-    private val currentSessionId = AtomicReference<String?>(null)
+    private val sessionIds = ConcurrentHashMap<String, String>()
 
-    fun updateSessionId(sessionId: String) {
-        currentSessionId.set(sessionId)
+    fun updateSessionId(serverId: String, sessionId: String) {
+        sessionIds[serverId] = sessionId
     }
 
-    fun getSessionId(): String? = currentSessionId.get()
+    fun getSessionId(serverId: String): String? = sessionIds[serverId]
 
     fun createClient(config: McpServerConfig): HttpClient {
         return HttpClient(CIO) {
@@ -47,7 +47,7 @@ class KtorMcpTransportFactory @Inject constructor() {
             defaultRequest {
                 contentType(ContentType.Application.Json)
                 header("MCP-Protocol-Version", "2025-03-26")
-                val session = currentSessionId.get()
+                val session = sessionIds[config.id]
                 if (!session.isNullOrBlank()) {
                     header("Mcp-Session-Id", session)
                 }

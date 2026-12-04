@@ -8,8 +8,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.edgehybrid.agent.data.local.LessonEntity
@@ -56,16 +58,6 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings & Models") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        },
         snackbarHost = {
             if (savedSnackbar) {
                 Snackbar(
@@ -126,7 +118,7 @@ fun SettingsScreen(
                             )
                             Text(
                                 "Calls generativelanguage.googleapis.com directly using your Gemini API key — no OpenRouter credits needed. " +
-                                "Recommended model: gemini-2.5-flash or gemini-2.0-flash-exp",
+                                "Recommended model: gemini-3.5-flash",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -145,8 +137,8 @@ fun SettingsScreen(
                                 fontSize = 13.sp
                             )
                             Text(
-                                "Routes to 300+ models via openrouter.ai. Requires credits. " +
-                                "Default model: google/gemini-3.8-flash",
+                                "Routes to 300+ models via openrouter.ai. Free tier available via openrouter/free. " +
+                                "Default model: openrouter/free",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -164,9 +156,9 @@ fun SettingsScreen(
                     placeholder = {
                         Text(
                             if (preferredProvider == SecureKeyStore.PROVIDER_GOOGLE_AI_STUDIO)
-                                "e.g. gemini-2.5-flash"
+                                "e.g. gemini-3.5-flash"
                             else
-                                "e.g. google/gemini-3.8-flash"
+                                "e.g. openrouter/free"
                         )
                     },
                     supportingText = {
@@ -186,25 +178,25 @@ fun SettingsScreen(
                 ) {
                     if (preferredProvider == SecureKeyStore.PROVIDER_GOOGLE_AI_STUDIO) {
                         SuggestionChip(
-                            onClick = { selectedModel = "gemini-2.5-flash" },
-                            label = { Text("Gemini 2.5 Flash", fontSize = 11.sp) }
+                            onClick = { selectedModel = "gemini-3.5-flash" },
+                            label = { Text("Gemini 3.5 Flash", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                         )
                         SuggestionChip(
-                            onClick = { selectedModel = "gemini-2.0-flash" },
-                            label = { Text("Gemini 2.0 Flash", fontSize = 11.sp) }
+                            onClick = { selectedModel = "gemini-3-flash-preview" },
+                            label = { Text("Gemini 3 Preview", fontSize = 11.sp) }
                         )
                         SuggestionChip(
-                            onClick = { selectedModel = "gemini-2.0-flash-exp" },
-                            label = { Text("Gemini Exp", fontSize = 11.sp) }
+                            onClick = { selectedModel = "gemini-3.5-flash-lite" },
+                            label = { Text("Gemini 3.5 Lite", fontSize = 11.sp) }
                         )
                     } else {
                         SuggestionChip(
-                            onClick = { selectedModel = "google/gemini-2.0-flash-exp:free" },
-                            label = { Text("Gemini Free", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            onClick = { selectedModel = "openrouter/free" },
+                            label = { Text("OpenRouter Free", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                         )
                         SuggestionChip(
-                            onClick = { selectedModel = "meta-llama/llama-3.3-70b-instruct:free" },
-                            label = { Text("Llama 3.3 Free", fontSize = 11.sp) }
+                            onClick = { selectedModel = "nvidia/nemotron-3.5-lightning:free" },
+                            label = { Text("Nemotron Free", fontSize = 11.sp) }
                         )
                         SuggestionChip(
                             onClick = { selectedModel = "google/gemini-3.8-flash" },
@@ -226,47 +218,39 @@ fun SettingsScreen(
             }
 
             item {
-                OutlinedTextField(
+                SecretKeyField(
                     value = geminiKey,
                     onValueChange = { geminiKey = it },
-                    label = { Text("Gemini API Key (Google AI Studio)") },
-                    placeholder = { Text("AIza...") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    supportingText = { Text("Get yours free at aistudio.google.com/apikey") },
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Gemini API Key (Google AI Studio)",
+                    placeholder = "AQ... or AIza...",
+                    supportingText = "Get yours free at aistudio.google.com/apikey"
                 )
             }
 
             item {
-                OutlinedTextField(
+                SecretKeyField(
                     value = openRouterKey,
                     onValueChange = { openRouterKey = it },
-                    label = { Text("OpenRouter API Key") },
-                    placeholder = { Text("sk-or-...") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    label = "OpenRouter API Key",
+                    placeholder = "sk-or-..."
                 )
             }
 
             item {
-                OutlinedTextField(
+                SecretKeyField(
                     value = typeSafeKey,
                     onValueChange = { typeSafeKey = it },
-                    label = { Text("TypeSafe JEV API Key") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    label = "TypeSafe JEV API Key"
                 )
             }
 
             item {
-                OutlinedTextField(
+                SecretKeyField(
                     value = groqKey,
                     onValueChange = { groqKey = it },
-                    label = { Text("Groq Whisper API Key (Free STT)") },
-                    placeholder = { Text("gsk_...") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    supportingText = { Text("Used for Whisper Large meeting transcription (free at console.groq.com)") },
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Groq Whisper API Key (Free STT)",
+                    placeholder = "gsk_...",
+                    supportingText = "Used for Whisper Large meeting transcription (free at console.groq.com)"
                 )
             }
 
@@ -512,4 +496,33 @@ private fun ProviderSegmentedButtons(
             }
         }
     }
+}
+
+@Composable
+private fun SecretKeyField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String? = null,
+    supportingText: String? = null
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
+        supportingText = supportingText?.let { { Text(it) } },
+        singleLine = true,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (visible) "Hide $label" else "Show $label"
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
 }

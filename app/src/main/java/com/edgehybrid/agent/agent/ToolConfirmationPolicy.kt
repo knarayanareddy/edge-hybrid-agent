@@ -50,10 +50,6 @@ class ToolConfirmationPolicy @Inject constructor() {
             "plan_transit_journey",
             "list_custom_tools",
             "list_mcp_servers",
-            "read_clipboard",
-            "copy_to_clipboard",
-            "read_device_file",
-            "list_device_files",
             "vibrate_device",
             // System queries: read device state only, no side effect, no permission needed.
             "get_battery_status",
@@ -69,14 +65,7 @@ class ToolConfirmationPolicy @Inject constructor() {
             "get_screen_elements",
             // Multi-tiered skill catalog and procedural playbook hydration
             "activate_skill",
-            "list_skill_domains",
-            // Expanded on-device controls
-            "control_media",
-            "launch_app_by_name",
-            "open_notification_panel",
-            "open_quick_settings",
-            "scroll_screen",
-            "take_screenshot"
+            "list_skill_domains"
         )
 
 

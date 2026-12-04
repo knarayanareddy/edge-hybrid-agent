@@ -51,7 +51,7 @@ class PluginPermissionStoreTest {
     @Test
     fun `ConfirmationGate auto-approves remote tools when domain is in ALWAYS_ALLOW`() {
         val store = PluginPermissionStore()
-        store.setTrustLevel("weather", PluginPermissionStore.TrustLevel.ALWAYS_ALLOW)
+        store.setTrustLevel("weather_getForecast", PluginPermissionStore.TrustLevel.ALWAYS_ALLOW)
 
         val registry = ActionConfirmationRegistry()
         val dummyLoader = object : SkillLoader {

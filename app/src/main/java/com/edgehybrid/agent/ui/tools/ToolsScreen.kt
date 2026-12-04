@@ -49,37 +49,39 @@ fun ToolsRoute(
 ) {
     var section by rememberSaveable { mutableStateOf(ToolsSection.DEVICE) }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ToolsSection.entries.forEach { candidate ->
-            val selected = candidate == section
-            if (selected) {
-                Button(onClick = { section = candidate }) {
-                    Text(
-                        when (candidate) {
-                            ToolsSection.DEVICE -> "Device Tools"
-                            ToolsSection.MCP -> "MCP Servers"
-                        }
-                    )
-                }
-            } else {
-                OutlinedButton(onClick = { section = candidate }) {
-                    Text(
-                        when (candidate) {
-                            ToolsSection.DEVICE -> "Device Tools"
-                            ToolsSection.MCP -> "MCP Servers"
-                        }
-                    )
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ToolsSection.entries.forEach { candidate ->
+                val selected = candidate == section
+                if (selected) {
+                    Button(onClick = { section = candidate }) {
+                        Text(
+                            when (candidate) {
+                                ToolsSection.DEVICE -> "Device Tools"
+                                ToolsSection.MCP -> "MCP Servers"
+                            }
+                        )
+                    }
+                } else {
+                    OutlinedButton(onClick = { section = candidate }) {
+                        Text(
+                            when (candidate) {
+                                ToolsSection.DEVICE -> "Device Tools"
+                                ToolsSection.MCP -> "MCP Servers"
+                            }
+                        )
+                    }
                 }
             }
         }
-    }
 
-    when (section) {
-        ToolsSection.DEVICE -> DeviceToolsContent(viewModel)
-        ToolsSection.MCP -> McpServersRoute()
+        when (section) {
+            ToolsSection.DEVICE -> DeviceToolsContent(viewModel)
+            ToolsSection.MCP -> McpServersRoute()
+        }
     }
 }
 

@@ -10,20 +10,22 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ScheduledTaskRunner(
+class ScheduledTaskRunner private constructor(
     private val taskStore: ScheduledTaskStore,
     private val toolGateway: ToolGateway?,
     private val inferenceEngine: InferenceEngine?,
-    private val infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore? = null
+    private val infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore?,
+    @Suppress("UNUSED_PARAMETER") marker: Boolean
 ) {
     @Inject
     constructor(
         taskStore: ScheduledTaskStore,
         toolGateway: ToolGateway,
+        inferenceEngine: InferenceEngine,
         infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore
-    ) : this(taskStore, toolGateway, null, infoBoxStore)
+    ) : this(taskStore, toolGateway, inferenceEngine, infoBoxStore, false)
 
-    constructor(taskStore: ScheduledTaskStore) : this(taskStore, null, null, null)
+    constructor(taskStore: ScheduledTaskStore) : this(taskStore, null, null, null, false)
 
     /**
      * Executes a scheduled task autonomously.

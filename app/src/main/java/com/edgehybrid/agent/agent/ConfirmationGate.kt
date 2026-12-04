@@ -82,19 +82,24 @@ class ConfirmationGate @Inject constructor(
      * @param isRemote true for a tool discovered on an MCP server. Remote tools are
      *   never auto-approved and always go through the catalog-aware gateway.
      */
-    fun gate(call: ModelToolCall, isRemote: Boolean = false): GateResult {
+    fun gate(call: ModelToolCall, isRemote: Boolean = false, isPlugin: Boolean = false): GateResult {
         val toolName = call.function.name
-        val remoteAutoApproved = isRemote && (
-            permissionStore.isAutoApproved(toolName) ||
-            permissionStore.isAutoApproved(toolName.substringBefore('_'))
-        )
+        val isExternal = isRemote || isPlugin
+
+        if (isExternal && permissionStore.getTrustLevel(toolName) ==
+            com.edgehybrid.agent.plugins.PluginPermissionStore.TrustLevel.DENY
+        ) {
+            return GateResult.Rejected("Execution of '$toolName' is denied by plugin permission settings.")
+        }
+
+        val externalAutoApproved = isExternal && permissionStore.isAutoApproved(toolName)
         val tier = when {
-            remoteAutoApproved -> ActionRiskTier.AUTO_APPROVE
-            isRemote -> ActionRiskTier.CONFIRM
+            externalAutoApproved -> ActionRiskTier.AUTO_APPROVE
+            isExternal -> ActionRiskTier.CONFIRM
             else -> policy.tierFor(toolName)
         }
 
-        val execute: suspend () -> String = if (isRemote) {
+        val execute: suspend () -> String = if (isExternal) {
             { toolGateway.execute(call, toolGateway.loadCatalog()).content }
         } else {
             { skillLoader.execute(call).content }

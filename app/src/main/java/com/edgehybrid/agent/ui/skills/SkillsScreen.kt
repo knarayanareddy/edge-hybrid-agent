@@ -97,25 +97,12 @@ fun SkillsScreen(
     val servers = catalog.servers
     val enabledCount = catalog.enabledCount
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Tools & MCP Servers") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
             loadError?.let { error ->
                 item { Text("Could not load tools: $error", color = MaterialTheme.colorScheme.error) }
             }
@@ -265,7 +252,6 @@ fun SkillsScreen(
                 McpServerRow(server)
             }
         }
-    }
 }
 
 @Composable

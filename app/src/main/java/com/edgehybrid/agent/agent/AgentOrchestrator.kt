@@ -311,8 +311,9 @@ class AgentOrchestrator @Inject constructor(
         // Remote MCP tools can have arbitrary side effects on a server we do not
         // control, so they are always confirmed: there is no auto-approve tier for them.
         val isRemote = call.function.name in catalog.remoteToolNames
+        val isPlugin = call.function.name in catalog.pluginToolNames
 
-        val gated = confirmationGate.gate(call, isRemote)
+        val gated = confirmationGate.gate(call, isRemote = isRemote, isPlugin = isPlugin)
 
         return when (gated) {
             is ConfirmationGate.GateResult.Approved -> runApproved(
@@ -344,6 +345,10 @@ class AgentOrchestrator @Inject constructor(
                 )
 
                 if (!approved) {
+                    contextProvider.onConfirmationRejected(
+                        call.function.name,
+                        "The user declined this action."
+                    )
                     emit(
                         AgentStreamEvent.ConfirmationDeclined(
                             callId = call.id,

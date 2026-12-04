@@ -27,16 +27,16 @@ class SystemToolTieringTest {
         "get_camera_hardware",
         "get_device_details",
         "get_samsung_capabilities",
-        "get_screen_elements",
+        "get_screen_elements"
+    )
+
+    private val gatedDeviceTools = listOf(
         "control_media",
         "launch_app_by_name",
         "open_notification_panel",
         "open_quick_settings",
         "scroll_screen",
-        "take_screenshot"
-    )
-
-    private val gatedDeviceTools = listOf(
+        "take_screenshot",
         "open_display_settings",
         "open_battery_settings",
         "open_modes_and_routines",

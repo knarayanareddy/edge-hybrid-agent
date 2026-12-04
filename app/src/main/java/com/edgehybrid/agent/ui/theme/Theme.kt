@@ -42,7 +42,7 @@ private fun style(
     weight: FontWeight,
     tracking: Double = 0.0
 ) = TextStyle(
-    fontFamily = FontFamily.Default,
+    fontFamily = FontFamily.SansSerif,
     fontSize = size.sp,
     lineHeight = lineHeight.sp,
     fontWeight = weight,
@@ -51,30 +51,30 @@ private fun style(
 )
 
 val AuraTypography = Typography(
-    // Display — hero numerals and rare one-off moments.
-    displayLarge = style(52, 60, FontWeight.Bold, (-0.5)),
-    displayMedium = style(42, 50, FontWeight.Bold, (-0.4)),
-    displaySmall = style(34, 42, FontWeight.SemiBold, (-0.3)),
+    // Display
+    displayLarge = style(48, 56, FontWeight.Bold, (-0.6)),
+    displayMedium = style(38, 46, FontWeight.Bold, (-0.5)),
+    displaySmall = style(32, 38, FontWeight.SemiBold, (-0.4)),
 
-    // Headline — screen titles.
-    headlineLarge = style(28, 34, FontWeight.SemiBold, (-0.2)),
-    headlineMedium = style(24, 30, FontWeight.SemiBold, (-0.2)),
-    headlineSmall = style(20, 26, FontWeight.SemiBold, (-0.1)),
+    // Headline — Apple-style tight optical tracking
+    headlineLarge = style(26, 32, FontWeight.Bold, (-0.35)),
+    headlineMedium = style(22, 28, FontWeight.SemiBold, (-0.3)),
+    headlineSmall = style(19, 24, FontWeight.SemiBold, (-0.25)),
 
-    // Title — section and card headers.
-    titleLarge = style(18, 24, FontWeight.SemiBold, (-0.1)),
-    titleMedium = style(16, 22, FontWeight.Medium, 0.0),
-    titleSmall = style(14, 20, FontWeight.Medium, 0.0),
+    // Title
+    titleLarge = style(18, 24, FontWeight.SemiBold, (-0.25)),
+    titleMedium = style(16, 21, FontWeight.SemiBold, (-0.2)),
+    titleSmall = style(14, 19, FontWeight.SemiBold, (-0.1)),
 
-    // Body — the workhorse. 17sp/24 with 0.15 tracking mirrors Apple's body.
-    bodyLarge = style(17, 24, FontWeight.Normal, 0.15),
-    bodyMedium = style(15, 21, FontWeight.Normal, 0.1),
-    bodySmall = style(13, 18, FontWeight.Normal, 0.1),
+    // Body — crisp 15-16sp optical scale
+    bodyLarge = style(16, 23, FontWeight.Normal, (-0.1)),
+    bodyMedium = style(14, 20, FontWeight.Normal, 0.0),
+    bodySmall = style(12, 17, FontWeight.Normal, 0.05),
 
-    // Label — buttons, tabs, metadata.
-    labelLarge = style(15, 20, FontWeight.Medium, 0.1),
-    labelMedium = style(13, 16, FontWeight.Medium, 0.1),
-    labelSmall = style(11, 14, FontWeight.Medium, 0.2)
+    // Label
+    labelLarge = style(14, 19, FontWeight.SemiBold, (-0.05)),
+    labelMedium = style(12, 16, FontWeight.Medium, 0.1),
+    labelSmall = style(11, 14, FontWeight.Medium, 0.15)
 )
 
 private val LightColors = lightColorScheme(
@@ -113,14 +113,14 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8E8EF0),
-    onPrimary = Color(0xFF15154A),
+    primary = Color(0xFF0A84FF),
+    onPrimary = Color(0xFFFFFFFF),
     primaryContainer = AuraTokens.AccentSubtleDark,
-    onPrimaryContainer = Color(0xFFC9C9FF),
-    inversePrimary = AuraTokens.Accent,
+    onPrimaryContainer = Color(0xFF64B5FF),
+    inversePrimary = Color(0xFF007AFF),
 
     secondary = AuraTokens.TextSecondaryDark,
-    onSecondary = Color(0xFF16161A),
+    onSecondary = Color(0xFF000000),
     secondaryContainer = AuraTokens.SurfaceRaisedDark,
     onSecondaryContainer = AuraTokens.TextPrimaryDark,
 
@@ -130,11 +130,11 @@ private val DarkColors = darkColorScheme(
     onSurface = AuraTokens.TextPrimaryDark,
     surfaceVariant = AuraTokens.SurfaceRaisedDark,
     onSurfaceVariant = AuraTokens.TextSecondaryDark,
-    surfaceContainerLowest = AuraTokens.SurfaceSunkenDark,
-    surfaceContainerLow = Color(0xFF131317),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF1C1C1E),
     surfaceContainer = AuraTokens.SurfaceRaisedDark,
-    surfaceContainerHigh = Color(0xFF232329),
-    surfaceContainerHighest = Color(0xFF2A2A31),
+    surfaceContainerHigh = Color(0xFF3A3A3C),
+    surfaceContainerHighest = Color(0xFF48484A),
 
     outline = AuraTokens.TextTertiaryDark,
     outlineVariant = AuraTokens.BorderDark,

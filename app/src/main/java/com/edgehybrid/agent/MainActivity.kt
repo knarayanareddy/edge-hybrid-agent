@@ -4,40 +4,47 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import com.edgehybrid.agent.mcp.McpServerRegistry
-import com.edgehybrid.agent.tool.SkillLoader
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edgehybrid.agent.data.local.LessonsDao
 import com.edgehybrid.agent.data.local.SecureKeyStore
+import com.edgehybrid.agent.mcp.McpServerRegistry
+import com.edgehybrid.agent.tool.SkillLoader
 import com.edgehybrid.agent.ui.chat.ChatRoute
-import com.edgehybrid.agent.ui.settings.SettingsScreen
-import com.edgehybrid.agent.ui.skills.SkillsScreen
-import com.edgehybrid.agent.ui.tools.ToolsRoute
-import com.edgehybrid.agent.ui.theme.EdgeHybridTheme
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-
+import com.edgehybrid.agent.ui.chat.ChatViewModel
 import com.edgehybrid.agent.ui.components.AuraBottomNavigationBar
 import com.edgehybrid.agent.ui.components.AuraHeader
-import com.edgehybrid.agent.ui.theme.AuraTokens
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.material.icons.automirrored.filled.MenuOpen
-import androidx.compose.material.icons.filled.DeleteOutline
-import com.edgehybrid.agent.ui.chat.ChatViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import com.edgehybrid.agent.ui.hub.WorkspaceHubScreen
+import com.edgehybrid.agent.ui.settings.SettingsScreen
+import com.edgehybrid.agent.ui.skills.SkillsScreen
+import com.edgehybrid.agent.ui.theme.EdgeHybridTheme
+import com.edgehybrid.agent.ui.tools.ToolsRoute
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -94,12 +101,14 @@ class MainActivity : ComponentActivity() {
 private const val TAB_CHAT      = 0
 private const val TAB_SKILLS    = 1
 private const val TAB_TOOLS     = 2
-private const val TAB_SETTINGS  = 3
-private const val TAB_SCHEDULED = 4
-private const val TAB_LIBRARY   = 5
-private const val TAB_MEMORY    = 6
-private const val TAB_INFO_BOX  = 7
+private const val TAB_HUB       = 3
+private const val TAB_SETTINGS  = 4
+private const val TAB_SCHEDULED = 5
+private const val TAB_LIBRARY   = 6
+private const val TAB_MEMORY    = 7
+private const val TAB_INFO_BOX  = 8
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainAppScreen(
     keyStore: SecureKeyStore,
@@ -113,16 +122,45 @@ fun MainAppScreen(
     infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
+    val backStack = remember { mutableStateListOf<Int>() }
+    val forwardStack = remember { mutableStateListOf<Int>() }
 
-    // Hoisted so the chat screen's controls can live in the single app bar rather
-    // than in a second TopAppBar stacked under AuraHeader.
+    fun navigateTo(targetTab: Int) {
+        if (targetTab == selectedTab) return
+        backStack.add(selectedTab)
+        forwardStack.clear()
+        selectedTab = targetTab
+    }
+
+    fun goBack() {
+        if (backStack.isNotEmpty()) {
+            forwardStack.add(selectedTab)
+            selectedTab = backStack.removeAt(backStack.lastIndex)
+        } else if (selectedTab != TAB_CHAT) {
+            forwardStack.add(selectedTab)
+            selectedTab = TAB_CHAT
+        }
+    }
+
+    fun goForward() {
+        if (forwardStack.isNotEmpty()) {
+            backStack.add(selectedTab)
+            selectedTab = forwardStack.removeAt(forwardStack.lastIndex)
+        }
+    }
+
+    BackHandler(enabled = backStack.isNotEmpty() || selectedTab != TAB_CHAT) {
+        goBack()
+    }
+
     val chatViewModel: ChatViewModel = hiltViewModel()
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
 
     val tabTitle = when (selectedTab) {
         TAB_CHAT      -> "Chat"
-        TAB_SKILLS    -> "Skills & Tools"
+        TAB_SKILLS    -> "Skills & Scripts"
         TAB_TOOLS     -> "Device Tools"
+        TAB_HUB       -> "Workspaces"
         TAB_SETTINGS  -> "Settings"
         TAB_SCHEDULED -> "Scheduled"
         TAB_LIBRARY   -> "Library"
@@ -133,101 +171,113 @@ fun MainAppScreen(
 
     Scaffold(
         topBar = {
-            AuraHeader(
-                title = if (selectedTab == TAB_CHAT) {
-                    // On Chat the bar names the conversation, not the tab: "Chat" is
-                    // already implied by being on it, and the session name is the
-                    // thing worth the space.
-                    chatState.sessions.firstOrNull { it.id == chatState.currentSessionId }
-                        ?.title
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "New conversation"
-                } else {
-                    tabTitle
-                },
-                onProfileClick = { selectedTab = TAB_SETTINGS },
-                actions = if (selectedTab == TAB_CHAT) {
-                    {
-                        IconButton(onClick = chatViewModel::toggleSessionDrawer) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.MenuOpen,
-                                contentDescription = "Conversations"
-                            )
+            if (selectedTab in 0..4) {
+                AuraHeader(
+                    title = if (selectedTab == TAB_CHAT) {
+                        chatState.sessions.firstOrNull { it.id == chatState.currentSessionId }
+                            ?.title
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "New conversation"
+                    } else {
+                        tabTitle
+                    },
+                    subtitle = "Edge Hybrid Agent",
+                    canGoBack = backStack.isNotEmpty() || selectedTab != TAB_CHAT,
+                    onBackClick = ::goBack,
+                    canGoForward = forwardStack.isNotEmpty(),
+                    onForwardClick = ::goForward,
+                    onProfileClick = { navigateTo(TAB_SETTINGS) },
+                    actions = if (selectedTab == TAB_CHAT) {
+                        {
+                            IconButton(onClick = chatViewModel::toggleSessionDrawer) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.MenuOpen,
+                                    contentDescription = "Conversations"
+                                )
+                            }
+                            IconButton(onClick = chatViewModel::createNewSession) {
+                                Icon(Icons.Default.Add, contentDescription = "New chat")
+                            }
+                            IconButton(onClick = chatViewModel::clearChat) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = "Clear chat history"
+                                )
+                            }
                         }
-                        IconButton(onClick = chatViewModel::createNewSession) {
-                            Icon(Icons.Default.Add, contentDescription = "New chat")
-                        }
-                        IconButton(onClick = chatViewModel::clearChat) {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = "Clear chat history"
-                            )
-                        }
-                    }
-                } else null
-            )
-        },
-        bottomBar = {
-            if (selectedTab in 0..3) {
-                AuraBottomNavigationBar(
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it }
+                    } else null
                 )
             }
         },
-        containerColor = AuraTokens.SurfaceLight
+        bottomBar = {
+            if (selectedTab in 0..4 && !WindowInsets.isImeVisible) {
+                AuraBottomNavigationBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = ::navigateTo
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
         ) {
             when (selectedTab) {
                 TAB_CHAT -> ChatRoute(
                     viewModel = chatViewModel,
-                    onOpenSettings = { selectedTab = TAB_SETTINGS },
-                    onOpenScheduled = { selectedTab = TAB_SCHEDULED },
-                    onOpenLibrary = { selectedTab = TAB_LIBRARY },
-                    onOpenMemory = { selectedTab = TAB_MEMORY },
-                    onOpenInfoBox = { selectedTab = TAB_INFO_BOX }
+                    onOpenSettings = { navigateTo(TAB_SETTINGS) },
+                    onOpenScheduled = { navigateTo(TAB_SCHEDULED) },
+                    onOpenLibrary = { navigateTo(TAB_LIBRARY) },
+                    onOpenMemory = { navigateTo(TAB_MEMORY) },
+                    onOpenInfoBox = { navigateTo(TAB_INFO_BOX) }
                 )
 
                 TAB_SKILLS -> SkillsScreen(
                     skillLoader = skillLoader,
                     mcpRegistry = mcpRegistry,
                     userSkillStore = userSkillStore,
-                    onNavigateBack = { selectedTab = TAB_CHAT }
+                    onNavigateBack = ::goBack
                 )
 
                 TAB_TOOLS -> ToolsRoute()
 
+                TAB_HUB -> WorkspaceHubScreen(
+                    onOpenScheduled = { navigateTo(TAB_SCHEDULED) },
+                    onOpenLibrary = { navigateTo(TAB_LIBRARY) },
+                    onOpenMemory = { navigateTo(TAB_MEMORY) },
+                    onOpenInfoBox = { navigateTo(TAB_INFO_BOX) }
+                )
+
                 TAB_SETTINGS -> SettingsScreen(
                     keyStore = keyStore,
                     lessonsDao = lessonsDao,
-                    onNavigateBack = { selectedTab = TAB_CHAT }
+                    onNavigateBack = ::goBack
                 )
 
                 TAB_SCHEDULED -> com.edgehybrid.agent.ui.scheduled.ScheduledTasksScreen(
                     taskStore = taskStore,
-                    onNavigateBack = { selectedTab = TAB_CHAT }
+                    onNavigateBack = ::goBack
                 )
 
                 TAB_LIBRARY -> com.edgehybrid.agent.ui.library.LibraryScreen(
                     libraryStore = libraryStore,
-                    onNavigateBack = { selectedTab = TAB_CHAT }
+                    onNavigateBack = ::goBack
                 )
 
                 TAB_MEMORY -> com.edgehybrid.agent.ui.memory.MemoryManagerScreen(
                     userMemoryDao = userMemoryDao,
-                    onNavigateBack = { selectedTab = TAB_CHAT }
+                    onNavigateBack = ::goBack
                 )
 
                 TAB_INFO_BOX -> com.edgehybrid.agent.ui.infobox.InfoBoxScreen(
                     infoBoxStore = infoBoxStore,
-                    onNavigateBack = { selectedTab = TAB_CHAT },
+                    onNavigateBack = ::goBack,
                     onSendToChat = { prompt ->
                         chatViewModel.send(prompt, null)
-                        selectedTab = TAB_CHAT
+                        navigateTo(TAB_CHAT)
                     }
                 )
             }

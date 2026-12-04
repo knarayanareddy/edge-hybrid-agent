@@ -1,45 +1,31 @@
 package com.edgehybrid.agent.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.SpaceDashboard
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.SpaceDashboard
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.edgehybrid.agent.ui.theme.AuraTokens
 
 data class AuraNavDestination(
     val title: String,
@@ -47,13 +33,16 @@ data class AuraNavDestination(
     val unselectedIcon: ImageVector
 )
 
-/** 4 functional tabs — Chat, Skills/Tools, Device Tools, Settings. Index order must match
- *  the TAB_* constants in MainActivity. */
+/**
+ * 5 primary destinations with refined rounded/outlined iconography.
+ * Index order must match TAB_* constants in MainActivity.
+ */
 val AuraDestinations = listOf(
-    AuraNavDestination("Chat",     Icons.Filled.ChatBubble,      Icons.Outlined.ChatBubbleOutline),
-    AuraNavDestination("Skills",   Icons.Filled.Extension,       Icons.Outlined.Extension),
-    AuraNavDestination("Tools",    Icons.Filled.Build,           Icons.Outlined.Build),
-    AuraNavDestination("Settings", Icons.Filled.Settings,        Icons.Outlined.Settings),
+    AuraNavDestination("Chat",     Icons.Rounded.Forum,          Icons.Outlined.Forum),
+    AuraNavDestination("Skills",   Icons.Rounded.AutoAwesome,    Icons.Outlined.AutoAwesome),
+    AuraNavDestination("Tools",    Icons.Rounded.Terminal,       Icons.Outlined.Terminal),
+    AuraNavDestination("Hub",      Icons.Rounded.SpaceDashboard, Icons.Outlined.SpaceDashboard),
+    AuraNavDestination("Settings", Icons.Rounded.Tune,           Icons.Outlined.Tune),
 )
 
 @Composable
@@ -62,62 +51,45 @@ fun AuraBottomNavigationBar(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            // Consume the system bars. Without this the pill's labels sat under the
-            // gesture bar and were unreadable: the row is 64dp plus 8dp of label
-            // padding, which is more than the fixed 14.dp this replaced.
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .windowInsetsPadding(WindowInsets.displayCutout)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = RoundedCornerShape(100.dp),
-                    spotColor = Color(0x22000000)
-                )
-                .background(AuraTokens.SurfaceLight.copy(alpha = 0.92f), RoundedCornerShape(100.dp))
-                .border(1.dp, AuraTokens.SurfaceSunkenLight, RoundedCornerShape(100.dp))
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceAround
+    Column(modifier = modifier) {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+            tonalElevation = 0.dp
         ) {
             AuraDestinations.forEachIndexed { index, destination ->
                 val isSelected = selectedTab == index
-                val color = if (isSelected) AuraTokens.Accent else AuraTokens.TextSecondaryLight
-                val icon = if (isSelected) destination.selectedIcon else destination.unselectedIcon
-
-                Column(
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onTabSelected(index) }
-                        .padding(horizontal = 20.dp, vertical = 6.dp)
-                        .heightIn(min = 44.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = destination.title,
-                        tint = color,
-                        modifier = Modifier.size(24.dp)
+                NavigationBarItem(
+                    selected = isSelected,
+                    onClick = { onTabSelected(index) },
+                    icon = {
+                        Icon(
+                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = destination.title,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = destination.title,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    alwaysShowLabel = true,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = destination.title,
-                        color = color,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        letterSpacing = (-0.1).sp
-                    )
-                }
+                )
             }
         }
     }

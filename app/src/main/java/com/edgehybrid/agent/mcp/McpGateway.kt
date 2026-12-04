@@ -56,7 +56,7 @@ class McpGateway @Inject constructor(
 
             // Capture session header if server provided one
             response.headers["Mcp-Session-Id"]?.let { sid ->
-                transportFactory.updateSessionId(sid)
+                transportFactory.updateSessionId(server.id, sid)
             }
 
             if (response.status.value in 200..299) {
@@ -109,7 +109,7 @@ class McpGateway @Inject constructor(
             }
 
             response.headers["Mcp-Session-Id"]?.let { sid ->
-                transportFactory.updateSessionId(sid)
+                transportFactory.updateSessionId(server.id, sid)
             }
 
             if (response.status.value in 200..299) {

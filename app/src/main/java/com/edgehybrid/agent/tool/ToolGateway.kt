@@ -15,7 +15,9 @@ data class ToolCatalog(
     val localToolNames: Set<String>,
     val remoteToolNames: Set<String>,
     /** Which enabled server each remote tool name came from. */
-    val remoteToolOwners: Map<String, String> = emptyMap()
+    val remoteToolOwners: Map<String, String> = emptyMap(),
+    /** Tool names provided by registered OpenAPI plugins. */
+    val pluginToolNames: Set<String> = emptySet()
 ) {
     /**
      * Narrows [this] to the tools relevant to [prompt], for a smaller model payload.
@@ -168,7 +170,8 @@ class ToolGateway @Inject constructor(
             remoteToolNames = remoteDefinitions.mapTo(mutableSetOf()) { it.function.name }
                 .minus(localNames)
                 .minus(pluginNames),
-            remoteToolOwners = owners
+            remoteToolOwners = owners,
+            pluginToolNames = pluginNames.minus(localNames)
         )
     }
 
