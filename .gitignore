@@ -38,3 +38,15 @@ Thumbs.db
 
 # Kotlin compiler scratch
 .kotlin/
+
+# Local device / CI artifacts — untracked from the repository (files may still exist
+# on disk). device-backup/ holds real-device SQLite snapshots and logs/ + shots/ are
+# machine output; none of it belongs in git. See docs/ROADMAP_REVIEW.md (roadmap 0.1).
+device-backup/
+logs/
+shots/
+.ci_run.json
+.ci_jobs.json
+
+# Downloaded working material (e.g. the Drive roadmap archive) — keep out of git.
+google_drive/

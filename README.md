@@ -2,11 +2,16 @@
 
 An intelligent on-device and cloud hybrid agent architecture for Android (optimized for Snapdragon 8 Gen 2 / Samsung Galaxy S23 Ultra and modern Android devices).
 
+> **Honesty note (2026-12):** the cloud half of the hybrid architecture is shipped and
+> tested; the **local inference engine and hybrid router are not in the tree yet** and
+> RAG is wired but dormant. See the status table at the top of [SPEC.md](SPEC.md) and the
+> full build plan in [docs/ROADMAP_REVIEW.md](docs/ROADMAP_REVIEW.md).
+
 ## Highlights & Features
 
-1. **Dual-Tier Hybrid Inference**:
-   - **Local Tier**: MediaPipe / LiteRT on-device inference harness for zero-latency, offline execution.
-   - **Cloud Tier**: High-throughput SSE streaming inference engine connecting via OpenRouter, Anthropic, or direct Gemini API.
+1. **Hybrid Inference (cloud shipped, local pending)**:
+   - **Cloud Tier (shipped)**: High-throughput SSE streaming inference engine connecting via OpenRouter, Anthropic, or direct Gemini API, with retry/backoff, key-pool rotation and disconnect continuation.
+   - **Local Tier (planned, P1)**: MediaPipe / LiteRT-LM on-device inference harness for zero-latency, offline execution — rebuild plan in [docs/ROADMAP_REVIEW.md](docs/ROADMAP_REVIEW.md).
 2. **TypeSafe JEV (System 1) Intelligent Routing & Guardrails**:
    - Pre-dispatch classification: evaluates prompt complexity, semantic risk, and token budget in under 50ms.
    - Safety guardrail: blocks destructive tool actions or data loss triggers before execution.
@@ -30,41 +35,60 @@ edge-hybrid-agent/
 ├── app/
 │   ├── src/main/
 │   │   ├── AndroidManifest.xml
-│   │   └── java/com/edgehybrid/agent/
-│   │       ├── EdgeHybridApp.kt
-│   │       ├── MainActivity.kt
-│   │       ├── core/
-│   │       │   ├── inference/
-│   │       │   │   ├── InferenceEngine.kt
-│   │       │   │   └── CloudInferenceEngine.kt
-│   │       │   ├── jev/
-│   │       │   │   ├── JevClient.kt
-│   │       │   │   └── JevDispatcher.kt
-│   │       │   ├── mcp/
-│   │       │   │   └── McpClient.kt
-│   │       │   └── tools/
-│   │       │       └── SkillLoader.kt
-│   │       ├── data/
-│   │       │   └── local/
-│   │       │       ├── SecureKeyStore.kt
-│   │       │       ├── ChatEntities.kt
-│   │       │       ├── ChatDao.kt
-│   │       │       └── ChatDatabase.kt
-│   │       ├── di/
-│   │       │   └── DatabaseModule.kt
-│   │       └── ui/
-│   │           ├── theme/Theme.kt
-│   │           ├── chat/{ChatScreen.kt, ChatViewModel.kt}
-│   │           ├── settings/SettingsScreen.kt
-│   │           └── skills/SkillsScreen.kt
-│   └── build.gradle.kts
-├── build.gradle.kts
-├── settings.gradle.kts
-└── gradle.properties
+│   │   ├── assets/
+│   │   │   ├── skills/               # bundled JS skills (calculator, device_info, web_extract)
+│   │   │   └── licenses/mika/        # Apache-2.0 attribution for vendored Mika code
+│   │   ├── aidl/                     # IMikaShell AIDL for the embedded display helper
+│   │   └── java/
+│   │       ├── com/edgehybrid/agent/
+│   │       │   ├── EdgeHybridApp.kt
+│   │       │   ├── MainActivity.kt           # tab-based Compose shell
+│   │       │   ├── agent/                    # orchestrator, cloud engine, ConfirmationGate, policy
+│   │       │   ├── jev/                      # JEV client, risk classifier, safety gate, cache
+│   │       │   ├── flags/                    # FeatureFlags rails (every roadmap phase, default OFF)
+│   │       │   ├── data/local/               # Room (chat, lessons, notes, vectors), SecureKeyStore
+│   │       │   ├── di/                       # Hilt modules (incl. Phase*Module docs of removals)
+│   │       │   ├── hardware/                 # accessibility service, vision compression
+│   │       │   ├── mcp/                      # MCP gateway, OAuth, catalog, registry
+│   │       │   ├── tool/                     # ToolRegistry, ToolGateway, SkillLoader, MCP router
+│   │       │   ├── nativeactions/            # Android intent tools + ActionConfirmation
+│   │       │   ├── systemactions/            # Samsung settings/modes actions
+│   │       │   ├── sandbox/                  # HeadlessWebViewSandbox (JS skills)
+│   │       │   ├── memory/ rag/ learning/    # FTS memory, vector RAG (dormant), lessons ledger
+│   │       │   ├── scheduled/ service/       # scheduled tasks, foreground service
+│   │       │   ├── skills/ plugins/ library/ infobox/   # user skills, OpenAPI plugins, stores
+│   │       │   ├── phone/                    # wireless-ADB pairing, embedded display, background tools
+│   │       │   └── ui/                       # chat, settings, hub, tools, skills, mcp, memory, ...
+│   │       └── com/wangzan101/mika/          # vendored Mika helper (Apache-2.0): ADB, shell, display
+│   └── build.gradle.kts                      # BuildConfig keys are compiled in BY DESIGN (personal build)
+├── docs/
+│   ├── ROADMAP_REVIEW.md                     # superapp roadmap: verdicts + build plan
+│   ├── MOBILE_SUPERAPP_ADAPTATION_BLUEPRINT.md
+│   ├── adr/                                  # architecture decision records
+│   ├── archive/                             # historical conversation/CoT log
+│   └── BENCHMARKS.md                         # device performance baselines (fill on device)
+├── dashboard/                                # local Python status dashboard
+├── tools/                                    # autonomous builder, device test, MCP probes
+├── .github/workflows/                        # CI: unit tests, lint, APK, emulator tests
+├── SPEC.md                                   # master spec (status table = source of truth)
+└── build.gradle.kts / settings.gradle.kts / gradle/
 ```
 
 ## Getting Started
 
 1. Open this directory in **Android Studio Hedgehog / Ladybug** or newer.
-2. Build and run on a connected Android device running API 28+ (Android 9.0+) or an emulator.
+2. Build and run on a connected Android device running **API 34+ (Android 14+)** or an emulator.
 3. In the Settings tab, enter your OpenRouter or Gemini API Key and TypeSafe JEV key.
+   (Build-time keys may also be pre-seeded via `secrets.properties` — see
+   `secrets.properties.example`. This is a personal/sideload build; compiled-in keys are
+   intentional here.)
+
+## Docs map
+
+| Doc | What it is |
+| --- | --- |
+| [SPEC.md](SPEC.md) | Master engineering spec; §6 is the authoritative runtime security model |
+| [docs/ROADMAP_REVIEW.md](docs/ROADMAP_REVIEW.md) | Review of the superapp roadmap + phased build plan |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Performance baseline template for the S23 Ultra |
+| [docs/adr/](docs/adr/) | Architecture decision records |
+| [docs/archive/CONVERSATION_HISTORY_AND_ARCHITECTURE_COT.md](docs/archive/CONVERSATION_HISTORY_AND_ARCHITECTURE_COT.md) | Historical conversation & architecture CoT log (archived) |
