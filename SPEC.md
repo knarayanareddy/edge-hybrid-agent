@@ -3,8 +3,25 @@
 > **Target Platform:** Android 14+ (API 34/35), optimized for Samsung Galaxy S23 Ultra (Snapdragon 8 Gen 2, 8–12 GB RAM)  
 > **Architecture Pattern:** Clean Compose Client with Modular Hybrid Engines (LiteRT + Cloud + JEV System 1)  
 > **Repository:** `knarayanareddy/edge-hybrid-agent`  
-> **Status:** All Phases (1, 2, 3, 4, 5) implemented. See §6 for the security model that is
-> actually enforced at runtime.
+> **Status:** Phases 1–4 shipped as described below (with the Phase 4 corrections noted
+> in-place); Phase 5's local engine and router were **removed from the tree** and RAG is
+> wired but dormant. See the status table below, §6 for the security model that is
+> actually enforced at runtime, and `docs/ROADMAP_REVIEW.md` for the build plan that
+> restores the hybrid half.
+
+### Implementation status (matches the code, not the history)
+
+| Area | Status | Evidence in tree |
+| --- | --- | --- |
+| Phase 1 — cloud engine, recursive tool loop, SSE, retry/rotation | ✅ Shipped | `agent/AgentOrchestrator.kt`, `agent/CloudInferenceEngine.kt`, `agent/AgentPolicy.kt` |
+| Phase 2 — native intents, JS sandbox, MCP client | ✅ Shipped | `nativeactions/`, `sandbox/HeadlessWebViewSandbox.kt`, `mcp/` |
+| Phase 3 — JEV guardrail + lessons ledger | ✅ Shipped | `jev/`, `learning/`, wired in `di/PhaseThreeModule.kt` |
+| Phase 4 — screen capture, image compression, foreground service | ✅ Shipped (revised) | `EdgeAccessibilityService.take_screenshot`, `hardware/vision/`, `service/AgentForegroundService.kt` |
+| Phase 4 — S Pen air gestures | ❌ Not possible / removed | Samsung exposes no public air-gesture API; `di/PhaseFourModule.kt` documents the removal |
+| Phase 5 — `LocalLiteRtEngine` | ❌ Not in tree | removed; `di/PhaseFiveModule.kt` documents it |
+| Phase 5 — `HybridInferenceRouter` | ❌ Not in tree | `di/AgentModule.kt` binds `CloudInferenceEngine` only |
+| Phase 5 — on-device RAG | ⚠️ Wired but dormant | `rag/` exists and is tested; never invoked from the agent loop |
+| Settings "Local LiteRT Engine Fallback" / "JEV System 1 Smart Routing" switches | ⚠️ Reserved (now disabled with honest captions) | nothing read `isLocalFallbackEnabled()` / `isJevRoutingEnabled()` outside Settings; see `docs/ROADMAP_REVIEW.md` |
 
 ---
 
@@ -97,19 +114,19 @@ keystore is not exfiltrated via `adb backup`.
 
 ## 1. Executive Summary & Architectural Reality
 
-The application architecture has been fully built out across all 5 planned phases:
+Four of the five planned phases are in the tree; Phase 5's local half was removed and must be rebuilt (see `docs/ROADMAP_REVIEW.md`, phases P1–P2):
 - **Phase 1**: Production Cloud Engine, recursive multi-turn tool calling, SSE stream parser, and keystore-backed security.
 - **Phase 2**: Native Android intent execution, Headless JavaScript sandbox with starter skills, and Ktor MCP gateway.
 - **Phase 3**: TypeSafe JEV System 1 guardrail, pre-flight risk evaluation, and Room lessons ledger. The interactive Compose confirmation dialog is rendered and enforced for every non-read-only tool call via `ConfirmationGate` (see §6.1).
-- **Phase 4**: Samsung Galaxy S23 Ultra S Pen BLE air gestures, dynamic screen capture & image compression, and foreground persistence service.
-- **Phase 5**: Local LiteRT engine, intelligent HybridInferenceRouter (offline fallback), on-device vector database with cosine similarity, and RAG prompt augmentation.
+- **Phase 4**: Screenshot-to-vision capture via the accessibility service (`take_screenshot`), image compression, and a foreground persistence service. The originally planned `SPenReceiver`/`ScreenCaptureService` were removed — Samsung exposes no public S Pen air-gesture API, and the capture helper was a placeholder (see `di/PhaseFourModule.kt`).
+- **Phase 5**: **Partial.** The on-device vector store and RAG augmenter exist and are tested but are dormant (never invoked from the agent loop). `LocalLiteRtEngine` and `HybridInferenceRouter` were deleted along with the duplicate `core/inference` tree; the only bound engine is `CloudInferenceEngine` (see `di/PhaseFiveModule.kt`, `di/AgentModule.kt`).
 
 ```mermaid
 graph TD
     User([User Prompt / S Pen Action]) --> JEV[JEV System 1 Dispatcher <50ms]
     JEV -->|Intent Classification & Risk Gating| Router{Route Decision}
     
-    Router -->|Low Complexity / Offline| LocalEngine[LiteRT / MediaPipe Local Engine]
+    Router -->|Low Complexity / Offline| LocalEngine[LiteRT / MediaPipe Local Engine — not yet bound]
     Router -->|High Reasoning / Multimodal| CloudEngine[Cloud Inference Engine via OpenRouter]
     Router -->|Blocked by Risk Score >80| Guardrail[Safety Rejection]
     
@@ -244,14 +261,19 @@ Leverage the specific hardware advantages of the S23 Ultra: S Pen BLE stylus, Sn
    - Add battery optimization exemption request dialog (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) so Samsung One UI `Device Care` does not kill background tasks.
 
 #### Phase 4 Checklist
-- [x] Implement `SPenReceiver.kt` handling Samsung Air Action broadcast intents.
-- [x] Implement `ScreenCaptureService.kt` for instant screenshot-to-vision analysis.
+- [ ] ~~Implement `SPenReceiver.kt` handling Samsung Air Action broadcast intents.~~ **Not shipped and not shippable:** Samsung exposes no public S Pen button/air-gesture API to third-party apps; the classes were removed (see `di/PhaseFourModule.kt`). S Pen *settings* shortcuts remain available via `systemactions/SamsungActions.kt`.
+- [x] Screenshot-to-vision capture, via the accessibility service `take_screenshot` global action (`EdgeAccessibilityService.kt`) instead of the planned `ScreenCaptureService.kt`.
 - [x] Verify image compression pipeline produces high-clarity images under 250 KB.
 - [x] Verify foreground service notification keeps long-running agent loops alive when the screen turns off.
 
 ---
 
 ### Phase 5: Local Hybrid LiteRT & On-Device RAG
+
+> **Status (2026-12):** not shipped. `LocalLiteRtEngine`, `ModelWeightsManager` and
+> `HybridInferenceRouter` were deleted with the duplicate `core/inference` tree; the RAG
+> half exists (`rag/`) but is dormant. Rebuild plan: `docs/ROADMAP_REVIEW.md` P1–P2 and
+> P5.
 
 #### Objective
 Enable completely offline, zero-data-loss execution for privacy-sensitive tasks using LiteRT-LM and an on-device vector database.
@@ -267,9 +289,9 @@ Enable completely offline, zero-data-loss execution for privacy-sensitive tasks 
    - When the user asks a question, retrieve the top 3 semantic chunks and inject into context.
 
 #### Phase 5 Checklist
-- [x] Add `LocalLiteRtEngine.kt` implementing `InferenceEngine`.
-- [x] Test offline mode: Turn off Wi-Fi and Cellular ➔ prompt *"What is the capital of France?"* ➔ LiteRT generates response on Snapdragon 8 Gen 2 NPU with 0% network usage.
-- [x] Test local RAG: Index a local text note ➔ ask a question referencing that note ➔ agent cites the local document accurately.
+- [ ] Add `LocalLiteRtEngine.kt` implementing `InferenceEngine`. — **not in tree**; the implementation was removed (see `di/PhaseFiveModule.kt`).
+- [ ] Test offline mode: Turn off Wi-Fi and Cellular ➔ prompt *"What is the capital of France?"* ➔ LiteRT generates response on Snapdragon 8 Gen 2 NPU with 0% network usage. — blocked on the item above; nothing local can serve this today.
+- [ ] Test local RAG: Index a local text note ➔ ask a question referencing that note ➔ agent cites the local document accurately. — components exist and are unit-tested (`rag/`), but they are **not wired into the agent loop**, so the end-to-end behavior does not work yet; lands with the P5 rebuild.
 
 ---
 
