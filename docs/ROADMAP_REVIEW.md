@@ -141,6 +141,8 @@ can be compiled or unit-tested locally. Therefore:
 
 ---
 
+---
+
 ## Appendix A — all 224 sub-steps, individually reviewed
 
 Each sub-step below was read against the actual repository. Verdict legend:
@@ -173,7 +175,7 @@ phase's deferral — the notes in each cell record what I verified against the c
 | p0.4.1 | Add a FeatureFlags object backed by DataStore. Every roadmap phase gets one flag, default OFF. | 🔧 **implemented** — SharedPreferences instead of DataStore (no new dependency); 9 phase flags, default OFF |
 | p0.4.2 | Add a hidden dev menu (tap the version string 7 times) listing flags, force-local / force-cloud, and 'copy diagnostics'. | ✅ **implemented** — 7-tap dev menu: flag toggles, force-route, Copy diagnostics |
 | p0.4.3 | Make CI run `./gradlew testDebugUnitTest lintDebug assembleDebug` on every PR. | ✓ **already done** — CI ran test+lint+assemble on every push before this change |
-| p0.5.1 | Record model number (SM-S918B/U/â¦), RAM variant (8 GB or 12 GB), `adb shell getprop ro.soc.model` (expect SM8550), Android / One UI version, free storage. | ⏸ needs the phone — template rows + dev-menu diagnostics capture most fields |
+| p0.5.1 | Record model number (SM-S918B/U/…), RAM variant (8 GB or 12 GB), `adb shell getprop ro.soc.model` (expect SM8550), Android / One UI version, free storage. | ⏸ needs the phone — template rows + dev-menu diagnostics capture most fields |
 | p0.5.2 | Measure the cloud-only build: cold start, idle PSS, cloud time-to-first-token, battery drop over 20 chat turns. | ⏸ needs the phone — cloud baseline measurement |
 | p0.5.3 | Write the numbers to docs/BENCHMARKS.md. Every later phase must not regress them. | ✅ template created — `docs/BENCHMARKS.md` ready for numbers |
 | p0.6.1 | Gemma 4 is Apache 2.0. Gemma 3 / 3n / FunctionGemma / TranslateGemma use the Gemma Terms of Use. Show the right notice in the model manager before download. | ⏸ deferred — belongs to the P1 model manager |
@@ -196,7 +198,7 @@ phase's deferral — the notes in each cell record what I verified against the c
 | p1.3.1 | Define model_catalog.json with: name, modelId, modelFile, sizeInBytes, minDeviceMemoryInGb, commitHash, capabilities, llmSupportImage/Audio, taskTypes, defaultConfig {topK, topP, temperature, maxContextLength, maxTokens, accelerators}. | ⏸ sound — deferred with P1 (Gallery-shaped catalog) |
 | p1.3.2 | Bundle a default catalog in assets and support remote refresh from a JSON you host. Version the filename per app version like Gallery does so old builds never break. | ⏸ sound — deferred with P1 (versioned hosted catalog) |
 | p1.3.3 | Filter the catalog by DeviceProfile (min RAM, SoC-specific builds such as the SM8550 NPU file). | ⏸ sound — deferred with P1 |
-| p1.3.4 | ModelStore: store under filesDir/models/<modelId>/<commit>/, write to a .part file then atomic-rename, verify size and SHA-256, guard free space (need size Ã 1.1). | ⏸ sound — deferred with P1 (atomic writes + SHA-256: good supply-chain call) |
+| p1.3.4 | ModelStore: store under filesDir/models/<modelId>/<commit>/, write to a .part file then atomic-rename, verify size and SHA-256, guard free space (need size × 1.1). | ⏸ sound — deferred with P1 (atomic writes + SHA-256: good supply-chain call) |
 | p1.3.5 | Import a custom .litertlm through the Storage Access Framework, copy it into app storage and validate it opens before listing it. | ⏸ sound — deferred with P1 |
 | p1.4.1 | WorkManager CoroutineWorker with a foreground notification (FOREGROUND_SERVICE_DATA_SYNC is already declared). Default to Wi-Fi only. | ⏸ sound — deferred with P1 (`FOREGROUND_SERVICE_DATA_SYNC` already declared ✓) |
 | p1.4.2 | HTTP Range resume, pause and cancel; progress exposed as StateFlow so the Compose UI survives process death. | ⏸ sound — deferred with P1 |
@@ -208,18 +210,18 @@ phase's deferral — the notes in each cell record what I verified against the c
 | p1.5.4 | Forward the 'thought' channel (Message.channels["thought"]) to your existing ReasoningDisclosure composable. | ⏸ sound — deferred with P1 (thought → ReasoningDisclosure ✓ exists) |
 | p1.5.5 | On Flow cancellation call conversation.cancelProcess() and close the conversation in finally. | ⏸ sound — deferred with P1 |
 | p1.5.6 | Record TTFT, prefill tok/s and decode tok/s into the existing per-turn telemetry. | ⏸ sound — deferred with P1 (feeds BENCHMARKS.md) |
-| p1.6.1 | Wrap each ToolDefinition as an OpenApiTool whose getToolDescriptionJsonString() returns your existing JSON schema. Register with ConversationConfig(tools = â¦, automaticToolCalling = false). | ⏸ sound — deferred with P1 (schema-only OpenApiTool bridge) |
+| p1.6.1 | Wrap each ToolDefinition as an OpenApiTool whose getToolDescriptionJsonString() returns your existing JSON schema. Register with ConversationConfig(tools = …, automaticToolCalling = false). | ⏸ sound — deferred with P1 (schema-only OpenApiTool bridge) |
 | p1.6.2 | When Message.toolCalls is non-empty, convert to ModelToolCall and end the turn with TurnCompleted. AgentOrchestrator then runs JEV, ConfirmationGate and ToolGateway exactly as it does for cloud. | ⏸ sound — deferred with P1 — **key design**: keeps ConfirmationGate the only executor |
 | p1.6.3 | On the next turn, send the tool result back as Message.tool(Contents.of(Content.ToolResponse(name, json))). | ⏸ sound — deferred with P1 |
 | p1.6.4 | Limit local requests to about 12 tools; reuse ToolCatalog.prunedFor to choose them. | ⏸ sound — deferred with P1 |
 | p1.6.5 | Add a one-retry repair layer for malformed arguments and write failures to the Lessons Ledger. | ⏸ sound — deferred with P1 (lessons ledger exists ✓) |
-| p1.7.1 | Try order: NPU (only the Gemma 3 1B SM8550 build) â GPU â CPU. Cache the winning backend per model in DataStore. | ⏸ sound — deferred with P1 (NPU→GPU→CPU) |
+| p1.7.1 | Try order: NPU (only the Gemma 3 1B SM8550 build) → GPU → CPU. Cache the winning backend per model in DataStore. | ⏸ sound — deferred with P1 (NPU→GPU→CPU) |
 | p1.7.2 | Log the full exception for every failed backend attempt. Never collapse them into a generic 'invalid file' error. | ⏸ sound — deferred with P1 — **critical** (OpenDroid #57 swallowed exceptions) |
 | p1.7.3 | On GPU failure, retry on CPU automatically and show a banner with the reason plus a 'Copy diagnostics' button. | ⏸ sound — deferred with P1 (Copy diagnostics already exists in dev menu ✓) |
 | p1.7.4 | Expose toggles for thinking, speculative decoding / MTP and max context. Wrap ExperimentalFlags.enableSpeculativeDecoding in your own adapter because it is marked experimental. | ⏸ sound — deferred with P1 (own adapter for experimental flags) |
 | p1.8.1 | Replace the 'Local LiteRT Engine Fallback' switch in SettingsScreen.kt with a Models screen: size, RAM need, capability chips, Download / Delete / Set active. | ⏸ sound — deferred with P1; interim: the dead switch is now honestly disabled |
 | p1.8.2 | Add a 'Try it' mini chat and a Benchmark button that reports prefill tok/s, decode tok/s, TTFT, peak PSS and temperature change. | ⏸ sound — deferred with P1 (BENCHMARKS.md ready) |
-| p1.8.3 | First-run wizard recommends models from DeviceProfile: 8 GB â Gemma 4 E2B + FunctionGemma 270M; 12 GB â also E4B. | ⏸ sound — deferred with P1 |
+| p1.8.3 | First-run wizard recommends models from DeviceProfile: 8 GB → Gemma 4 E2B + FunctionGemma 270M; 12 GB → also E4B. | ⏸ sound — deferred with P1 |
 | p1.9.1 | Extract an `LlmRuntime` port so engine logic is unit-testable with a FakeEngine and no native libraries. | ⏸ sound — deferred with P1 (LlmRuntime port, per ADR-001) |
 | p1.9.2 | Instrumented tests on the S23 Ultra: load Gemma 3 1B, run a 3-turn chat, cancel mid-stream, force a GPU failure and check CPU fallback. | ⏸ needs device — deferred with P1 |
 | p1.9.3 | Golden test with airplane mode on: the local model answers a question and issues a `set_timer` call that reaches ConfirmationGate. | ⏸ needs device — deferred with P1 (golden airplane-mode test) |
@@ -236,26 +238,26 @@ phase's deferral — the notes in each cell record what I verified against the c
 | p2.2.2 | Battery level, charging and battery saver; thermal status via PowerManager. | ⏸ sound — deferred with P2 |
 | p2.2.3 | Free RAM and low-memory flag via ActivityManager.MemoryInfo; foreground / background state. | ⏸ sound — deferred with P2 |
 | p2.2.4 | Expose all of it as one StateFlow<DeviceSignals> sampled at turn start. | ⏸ sound — deferred with P2 |
-| p2.3.1 | Offline â local. Thermal SEVERE or worse â cloud if online, otherwise shorten output. | ⏸ sound — deferred with P2 |
-| p2.3.2 | Battery under 15% and not charging â prefer cloud (a radio burst costs less than minutes of on-device decode). | ⏸ sound — deferred with P2 |
-| p2.3.3 | Image or audio input â local only if a multimodal model is installed, else cloud. | ⏸ sound — deferred with P2 |
-| p2.3.4 | Context over about 8k tokens, deep research, or 3+ chained tools â cloud planner. Simple chat, rewrite, summary under 1k tokens or a single tool call â local. | ⏸ sound — deferred with P2 |
+| p2.3.1 | Offline → local. Thermal SEVERE or worse → cloud if online, otherwise shorten output. | ⏸ sound — deferred with P2 |
+| p2.3.2 | Battery under 15% and not charging → prefer cloud (a radio burst costs less than minutes of on-device decode). | ⏸ sound — deferred with P2 |
+| p2.3.3 | Image or audio input → local only if a multimodal model is installed, else cloud. | ⏸ sound — deferred with P2 |
+| p2.3.4 | Context over about 8k tokens, deep research, or 3+ chained tools → cloud planner. Simple chat, rewrite, summary under 1k tokens or a single tool call → local. | ⏸ sound — deferred with P2 |
 | p2.3.5 | User overrides: `/local`, `/cloud`, per-chat lock, and an 'Ask a bigger model' button. | ⏸ sound — deferred with P2 (dev-menu force-route is the rail for this) |
 | p2.4.1 | v1 heuristics: length, code or math markers, multi-step cues, tool-count estimate. | ⏸ sound — deferred with P2 |
 | p2.4.2 | v2: let the 270M Tier-0 model or JevClient.selectTools produce a difficulty score. | ⏸ sound — deferred with P2 |
 | p2.4.3 | Log predicted vs actual (did the local answer get regenerated on cloud?) to measure precision. | ⏸ sound — deferred with P2 |
 | p2.5.1 | Tag context by source: contacts, SMS, calendar, notifications, screen content, health, files. Tagged turns are pinned to local. | ⏸ sound — deferred with P2 (privacy tags → local pin) |
-| p2.5.2 | For turns allowed to go to cloud, run a redaction pass (names, numbers, emails â placeholders) and restore them in the reply. | ⏸ sound — deferred with P2 |
+| p2.5.2 | For turns allowed to go to cloud, run a redaction pass (names, numbers, emails → placeholders) and restore them in the reply. | ⏸ sound — deferred with P2 |
 | p2.5.3 | Add a per-conversation Private mode lock with a visible badge. | ⏸ sound — deferred with P2 |
 | p2.5.4 | Write a unit test asserting no privacy-tagged payload ever reaches CloudInferenceEngine. | ⏸ sound — deferred with P2 — keep as a **hard gate** test |
-| p2.6.1 | Local failure or timeout â retry on cloud. Cloud 429 / 5xx / offline â fall to local (reuse your OpenRouter key-pool rotation). | ⏸ sound — deferred with P2 (cloud-side key-pool rotation exists ✓) |
+| p2.6.1 | Local failure or timeout → retry on cloud. Cloud 429 / 5xx / offline → fall to local (reuse your OpenRouter key-pool rotation). | ⏸ sound — deferred with P2 (cloud-side key-pool rotation exists ✓) |
 | p2.6.2 | Reuse AgentLoop.continueAfterDisconnect so a stream that drops mid-sentence continues on the other tier. | ⏸ sound — deferred with P2 (disconnect continuation exists today ✓) |
 | p2.6.3 | Optional 'battle mode': run local and cloud in parallel and keep whichever returns an acceptable answer first. | ⏸ optional — deferred with P2 |
 | p2.7.1 | Progressive skill disclosure: put only SKILL.md frontmatter in the prompt and load the full playbook on demand (needed for small-model context). | ⏸ sound — deferred with P2 |
-| p2.7.2 | Local defaults: 4â8k context; opt-in 32k (Gallery's default maxContextLength for Gemma 4 is 32,000, maxTokens 4,000). | ⏸ sound — deferred with P2 |
+| p2.7.2 | Local defaults: 4–8k context; opt-in 32k (Gallery's default maxContextLength for Gemma 4 is 32,000, maxTokens 4,000). | ⏸ sound — deferred with P2 |
 | p2.7.3 | Compact history by summarising older turns when the KV token count nears the limit (Gallery exposes getTokenCount() for this). | ⏸ sound — deferred with P2 |
 | p2.8.1 | Extend CanvasInspectorScreen with per-turn cards: tier, reason codes, TTFT, tok/s, tokens, estimated cloud cost avoided. | ⏸ sound — deferred with P2 |
-| p2.8.2 | Add a small chip under each assistant message ('On-device Â· Gemma 4 E2B Â· 11 tok/s'). | ⏸ sound — deferred with P2 |
+| p2.8.2 | Add a small chip under each assistant message ('On-device · Gemma 4 E2B · 11 tok/s'). | ⏸ sound — deferred with P2 |
 
 
 ### P3 — Tier-0: tiny function-calling model
@@ -263,15 +265,15 @@ phase's deferral — the notes in each cell record what I verified against the c
 | # | Sub-step | Verdict |
 | --- | --- | --- |
 | p3.1.1 | Tag every tool in ToolRegistry: works offline or not, read or write, ConfirmationGate tier, argument complexity. | ⏸ sound — deferred with P3; **best first code task after P0** (pure data) |
-| p3.1.2 | Pick the 15â25 highest-frequency offline tools as the Tier-0 set. | ⏸ sound — deferred with P3 |
+| p3.1.2 | Pick the 15–25 highest-frequency offline tools as the Tier-0 set. | ⏸ sound — deferred with P3 |
 | p3.2.1 | Download the 289 MB mobile_actions_q8_ekv1024.litertlm that Gallery ships and wire it as a model entry. | ⏸ sound — deferred with P3 |
 | p3.2.2 | Run your tool schema against it and record accuracy and latency. This is your zero-training baseline. | ⏸ sound — deferred with P3 |
-| p3.3.1 | Generate 200+ natural-language â tool-call pairs per tool with a frontier model, including no-tool cases, typos, other languages and ambiguous requests. | ⏸ sound — deferred with P3 |
+| p3.3.1 | Generate 200+ natural-language → tool-call pairs per tool with a frontier model, including no-tool cases, typos, other languages and ambiguous requests. | ⏸ sound — deferred with P3 |
 | p3.3.2 | Add failures from lessons_learned.jsonl as hard negatives. | ⏸ sound — deferred with P3 (`lessons_learned.jsonl` exists ✓) |
 | p3.3.3 | Fine-tune FunctionGemma 270M (LoRA is enough) on a Colab or rented GPU, then convert and quantize to .litertlm (int8, small KV like Gallery's q8_ekv1024 files). | ⏸ sound — deferred with P3 |
 | p3.3.4 | Validate the converted file on the S23 Ultra before trusting the offline numbers. | ⏸ needs device — deferred with P3 |
 | p3.4.1 | Tier-0 returns {tool, args, confidence} or NO_TOOL in under about 400 ms. | ⏸ sound — deferred with P3 |
-| p3.4.2 | High confidence â JEV risk check â ConfirmationGate â execute. Low confidence, ambiguity or multi-step â escalate to Gemma 4 or cloud. | ⏸ sound — deferred with P3 |
+| p3.4.2 | High confidence → JEV risk check → ConfirmationGate → execute. Low confidence, ambiguity or multi-step → escalate to Gemma 4 or cloud. | ⏸ sound — deferred with P3 |
 | p3.4.3 | Never bypass ConfirmationGate. Tier-0 only changes who proposes the call. | ⏸ sound — deferred with P3 — **non-negotiable**, matches existing gate design |
 | p3.5.1 | Enable conversation constrained decoding (a Gallery option) so output is valid JSON for the chosen tool. | ⏸ sound — deferred with P3 |
 | p3.5.2 | Validate arguments against the ToolDefinition schema before dispatch; on failure retry once, then escalate. | ⏸ sound — deferred with P3 |
@@ -286,22 +288,22 @@ phase's deferral — the notes in each cell record what I verified against the c
 | --- | --- | --- |
 | p4.1.1 | Command-grade: Gemma 4 E2B native audio input (clips up to about 30 s). | ⏸ sound — deferred with P4 |
 | p4.1.2 | Long-form: Parakeet TDT 0.6B v3 (615 MB, in Gallery's list) or a Whisper build. Keep your Groq Whisper service as an optional cloud choice. | ⏸ sound — deferred with P4 (Groq Whisper stays as cloud option ✓) |
-| p4.1.3 | Add Silero VAD for endpointing. Re-add RECORD_AUDIO (SPEC Â§6.4 removed it as unused) behind a proper runtime-permission flow. | ⏸ sound — deferred with P4 — note `RECORD_AUDIO` was deliberately removed; must return behind a real permission flow |
+| p4.1.3 | Add Silero VAD for endpointing. Re-add RECORD_AUDIO (SPEC §6.4 removed it as unused) behind a proper runtime-permission flow. | ⏸ sound — deferred with P4 — note `RECORD_AUDIO` was deliberately removed; must return behind a real permission flow |
 | p4.1.4 | Note: Gallery's ML Kit ASR/TTS entries are device-gated and the S23 Ultra is not in those lists, so plan on the models above. | ✓ informational — correct call: ML Kit ASR/TTS device lists exclude the S23 Ultra |
 | p4.2.1 | Default: Phonon 31M (87 MB) for speed. Quality option: Kokoro 82M (295 MB). Fallback: Android TextToSpeech. | ⏸ sound — deferred with P4 |
 | p4.2.2 | Stream LLM output sentence-by-sentence into a TTS queue so speech starts before generation ends. | ⏸ sound — deferred with P4 |
 | p4.2.3 | Barge-in: stop speaking the moment the user starts talking. | ⏸ sound — deferred with P4 |
-| p4.3.1 | Foreground service with the microphone type and states idle â listening â thinking â speaking. Reuse AmbientVoiceOrb in the UI. | ⏸ sound — deferred with P4 |
+| p4.3.1 | Foreground service with the microphone type and states idle → listening → thinking → speaking. Reuse AmbientVoiceOrb in the UI. | ⏸ sound — deferred with P4 |
 | p4.3.2 | Triggers: in-app orb, S Pen Air Action (already implemented), side-key long press (Phase 8), headset button. | 🔧 **corrected premise** — 'S Pen Air Action (already implemented)' is false: no public API, no code in tree; triggers = orb / side-key / headset only |
 | p4.3.3 | Use AudioSource.VOICE_COMMUNICATION for echo cancellation and support Bluetooth headset routing. | ⏸ sound — deferred with P4 |
 | p4.4.1 | Use openWakeWord or Porcupine for a custom phrase, running in a low-power foreground service. | ⏸ sound — deferred with P4 (opt-in only) |
 | p4.4.2 | Be explicit in the UI that third-party apps cannot use the system hotword APIs reserved for the default system assistant, and show the battery cost. | ⏸ sound — deferred with P4 |
 | p4.5.1 | Camera (CameraX), photo picker and screenshot all feed Gemma 4's image input (Content.ImageFile, visionBackend = GPU). | ⏸ sound — deferred with P4 (`ImageCompressor` exists ✓) |
-| p4.5.2 | Presets: describe, OCR, translate a sign, receipt â JSON, identify object or plant. | ⏸ sound — deferred with P4 |
+| p4.5.2 | Presets: describe, OCR, translate a sign, receipt → JSON, identify object or plant. | ⏸ sound — deferred with P4 |
 | p4.5.3 | Reuse ImageCompressor to resize before inference and cap image tokens. | ⏸ sound — deferred with P4 |
-| p4.6.1 | Two-way conversation mode: audio in â translated text and speech out using Gemma 4 audio. | ⏸ sound — deferred with P4 |
+| p4.6.1 | Two-way conversation mode: audio in → translated text and speech out using Gemma 4 audio. | ⏸ sound — deferred with P4 |
 | p4.6.2 | Swap in TranslateGemma if/when a mobile .litertlm build appears in the Gallery allowlist (not present in 1_0_24). | ⏸ sound — deferred with P4 (swap-in point documented) |
-| p4.7.1 | Record â chunk â transcribe â summarise â extract action items â offer calendar and task tools, all on-device. | ⏸ sound — deferred with P4 |
+| p4.7.1 | Record → chunk → transcribe → summarise → extract action items → offer calendar and task tools, all on-device. | ⏸ sound — deferred with P4 |
 | p4.7.2 | Store audio encrypted and let the user auto-delete it after transcription. | ⏸ sound — deferred with P4 |
 
 
@@ -333,9 +335,9 @@ phase's deferral — the notes in each cell record what I verified against the c
 
 | # | Sub-step | Verdict |
 | --- | --- | --- |
-| p6.1.1 | Your SkillLoader and MultiTieredSkillRegistry already parse SKILL.md. Add a compatibility test that loads Gallery's skills/built-in folders (query-wikipedia, send-email, qr-code, interactive-map, mood-tracker â¦). | ✓ partially exists — SkillLoader/MultiTieredSkillRegistry already parse SKILL.md; Gallery compat test still to write (P6) |
+| p6.1.1 | Your SkillLoader and MultiTieredSkillRegistry already parse SKILL.md. Add a compatibility test that loads Gallery's skills/built-in folders (query-wikipedia, send-email, qr-code, interactive-map, mood-tracker …). | ✓ partially exists — SkillLoader/MultiTieredSkillRegistry already parse SKILL.md; Gallery compat test still to write (P6) |
 | p6.1.2 | Add 'install from URL' and 'import from file' with a permission preview before anything runs. | ⏸ sound — deferred with P6 |
-| p6.1.3 | Add slash-command matching (`/wiki â¦`) like Gallery's SlashSkillMatcher so small models do not have to guess. | ⏸ sound — deferred with P6 |
+| p6.1.3 | Add slash-command matching (`/wiki …`) like Gallery's SlashSkillMatcher so small models do not have to guess. | ⏸ sound — deferred with P6 |
 | p6.1.4 | Run JS skills in your HeadlessWebViewSandbox (origin allowlist, 5 s timeout) and keep skills without a manifest at CONFIRM_STRICT. | ✓ largely exists — sandbox origin/timeout allowlist + CONFIRM_STRICT for `skill:*` already shipped (SPEC §6.1/§6.3) |
 | p6.2.1 | Ask the user before each read of contacts, calendar or SMS unless they allowed that data type for the current conversation. | ⏸ sound — deferred with P6 — **highest-value security sub-step of P6** |
 | p6.2.2 | Record that sensitive data is now in context; require another confirmation before any skill, MCP call or cloud request can carry it out. | ⏸ sound — deferred with P6 |
@@ -381,8 +383,8 @@ phase's deferral — the notes in each cell record what I verified against the c
 
 | # | Sub-step | Verdict |
 | --- | --- | --- |
-| p8.1.1 | Implement a VoiceInteractionService / assistant role so the app appears under Settings â Apps â Default apps â Digital assistant. | ⏸ sound — deferred with P8 |
-| p8.1.2 | On One UI, users can then map Side button â Long press to it (Settings â Advanced features â Side button). | ⏸ sound — deferred with P8 |
+| p8.1.1 | Implement a VoiceInteractionService / assistant role so the app appears under Settings → Apps → Default apps → Digital assistant. | ⏸ sound — deferred with P8 |
+| p8.1.2 | On One UI, users can then map Side button → Long press to it (Settings → Advanced features → Side button). | ⏸ sound — deferred with P8 |
 | p8.1.3 | Launch straight into voice mode. Do not promise a hotword: only the preinstalled system assistant gets it. | ⏸ sound — deferred with P8 (honest about hotword limits ✓) |
 | p8.2.1 | Quick Settings tile, Glance home-screen widget (ask, voice, quick capture), and a lock-screen shortcut. | ⏸ sound — deferred with P8 |
 | p8.2.2 | Share-sheet target for text, images, files and links (AddToInfoBoxActivity already exists, so extend it to 'Ask' and 'Summarise'). | ⏸ sound — deferred with P8 (`AddToInfoBoxActivity` exists ✓ to extend) |
@@ -409,7 +411,7 @@ phase's deferral — the notes in each cell record what I verified against the c
 | p9.3.2 | Knowledge: cited web answers through a search provider, offline Wikipedia, deep research (cloud, long-running, notify when done). | ⏸ sound — deferred with P9 |
 | p9.4.1 | Travel: navigation, transit, flight and hotel lookups, live translation, packing lists. | ⏸ sound — deferred with P9 |
 | p9.4.2 | Commerce: reorder and price checks through the computer-use agent. Payments always need a human tap. | ⏸ sound — deferred with P9 (human-tap payments ✓ matches CONFIRM_STRICT) |
-| p9.4.3 | Finance: receipt capture â expense log, spending summaries. Read-only bank access. | ⏸ sound — deferred with P9 |
+| p9.4.3 | Finance: receipt capture → expense log, spending summaries. Read-only bank access. | ⏸ sound — deferred with P9 |
 | p9.5.1 | Health: medication reminders, Samsung Health data read if the SDK permits (verify), sleep and activity summaries. Any MedGemma use is informational only and carries a clear non-diagnostic disclaimer. | ⏸ sound — deferred with P9 (non-diagnostic disclaimer ✓) |
 | p9.5.2 | Home: SmartThings / Home Assistant through MCP. | ⏸ sound — deferred with P9 |
 | p9.5.3 | Learning: camera-to-vocabulary cards (Gallery's XR Language Teacher idea), flashcards, quizzes. | ⏸ sound — deferred with P9 |
@@ -439,3 +441,4 @@ phase's deferral — the notes in each cell record what I verified against the c
 | p10.6.1 | Sideload and GitHub Releases first. Evaluate Galaxy Store. Evaluate Play only if you can meet its AccessibilityService and data-use policies. | ⏸ sound — deferred with P10 (GitHub Releases flow already exists in CI ✓) |
 | p10.6.2 | Deliver models separately from the APK (download on demand, optionally Play Asset Delivery). | ⏸ sound — deferred with P10 |
 | p10.6.3 | Set up signed release builds, versioned model catalog, and an update channel. | ⏸ sound — deferred with P10 |
+
