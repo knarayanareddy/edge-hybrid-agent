@@ -1,10 +1,13 @@
 [versions]
-agp = "8.7.3"
-kotlin = "2.0.21"
-ksp = "2.0.21-1.0.28"
-hilt = "2.52"
+agp = "9.0.1"
+# LiteRT-LM 0.16.x ships Kotlin metadata 2.3, readable by Kotlin/KSP 2.3.15.
+# Newer LiteRT-LM releases need Java 25, which Kotlin's version parser cannot accept.
+kotlin = "2.3.10"
+ksp = "2.3.10"
+hilt = "2.61"
 ktor = "2.3.13"
-coroutines = "1.9.0"
+# LiteRT 0.16.1 calls SendChannel.close$default, added in 1.11.0 (its POM says 1.9.0).
+coroutines = "1.11.0"
 serialization = "1.7.3"
 compose-bom = "2024.12.01"
 activity-compose = "1.10.0"
@@ -13,14 +16,18 @@ hilt-navigation-compose = "1.2.0"
 core-ktx = "1.15.0"
 junit = "4.13.2"
 webkit = "1.12.1"
-room = "2.6.1"
+room = "2.8.5"
 security-crypto = "1.1.0-alpha06"
 androidx-test-runner = "1.6.2"
 androidx-test-rules = "1.6.1"
 androidx-test-ext-junit = "1.2.1"
 espresso-core = "3.6.1"
-hilt-android-testing = "2.52"
-androidx-room-testing = "2.6.1"
+hilt-android-testing = "2.61"
+androidx-room-testing = "2.8.5"
+# Newest LiteRT-LM compatible with the Kotlin/KSP 2.3 toolchain.
+litertlm = "0.20.1"
+litert = "2.4.1"
+mediapipeTasks = "1.2.0"
 
 [libraries]
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "security-crypto" }
@@ -67,11 +74,16 @@ androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "a
 espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso-core" }
 hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt-android-testing" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "androidx-room-testing" }
+litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
+litert-core = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
+mediapipe-tasks-retrieval = { module = "com.google.mediapipe:tasks-retrieval", version.ref = "mediapipeTasks" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

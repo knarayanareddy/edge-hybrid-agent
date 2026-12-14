@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    // AGP 9 provides Kotlin support natively; the standalone Kotlin Android plugin
+    // is no longer allowed.
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -112,6 +113,9 @@ android {
         buildConfigField("String", "MCP_ENDPOINT", quoted(mcpEndpoint))
         buildConfigField("String", "MCP_BEARER_TOKEN", quoted(mcpToken))
         buildConfigField("boolean", "MCP_ENABLED", mcpEnabled.toString())
+
+        // LiteRT-LM ships arm64 native libraries only; other ABIs would fail at load.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     buildTypes {
@@ -126,12 +130,19 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     kotlin {
-        jvmToolchain(17)
+        // LiteRT-LM's JVM classes target Java 21; the test JVM must be able to load them.
+        jvmToolchain(25)
+    }
+
+    packaging {
+        jniLibs {
+            pickFirsts.add("**/liblitertlm_jni.so")
+        }
     }
 
     buildFeatures {
@@ -187,6 +198,12 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.litertlm.android)
+    // Gallery ships these: LiteRT core + OpenGL GPU delegate native libraries.
+    implementation(libs.litert.core)
+    implementation(libs.litert.gpu)
+    // Gallery's embedding engine: MediaPipe UniversalEmbedder (EmbeddingGemma 2).
+    implementation(libs.mediapipe.tasks.retrieval)
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.android)

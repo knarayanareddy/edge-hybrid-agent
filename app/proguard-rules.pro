@@ -10,3 +10,7 @@
 -keepclasseswithmembers class com.edgehybrid.agent.data.model.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# LiteRT-LM enters native code through these classes; R8 must not rename or strip them.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keepnames class com.google.ai.edge.litertlm.Backend$** { *; }

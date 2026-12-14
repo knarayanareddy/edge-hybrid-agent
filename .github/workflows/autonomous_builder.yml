@@ -31,6 +31,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The acceptance gate runs Gradle; without a JDK the builder could never
+      # compile its own output and would fall back to score-only acceptance.
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
       - name: Authenticate GitHub CLI & Git
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
