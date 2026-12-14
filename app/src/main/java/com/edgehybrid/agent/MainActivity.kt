@@ -76,6 +76,15 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore
 
+    @Inject
+    lateinit var localInferenceEngine: com.edgehybrid.agent.agent.LocalLiteRtEngine
+
+    @Inject
+    lateinit var deviceCapabilityProbe: com.edgehybrid.agent.agent.DeviceCapabilityProbe
+
+    @Inject
+    lateinit var textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -90,7 +99,10 @@ class MainActivity : ComponentActivity() {
                     taskStore = taskStore,
                     libraryStore = libraryStore,
                     userMemoryDao = userMemoryDao,
-                    infoBoxStore = infoBoxStore
+                    infoBoxStore = infoBoxStore,
+                    localInferenceEngine = localInferenceEngine,
+                    deviceCapabilityProbe = deviceCapabilityProbe,
+                    textEmbedder = textEmbedder
                 )
             }
         }
@@ -119,7 +131,10 @@ fun MainAppScreen(
     taskStore: com.edgehybrid.agent.scheduled.ScheduledTaskStore,
     libraryStore: com.edgehybrid.agent.library.LibraryStore,
     userMemoryDao: com.edgehybrid.agent.memory.UserMemoryDao,
-    infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore
+    infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore,
+    localInferenceEngine: com.edgehybrid.agent.agent.LocalLiteRtEngine,
+    deviceCapabilityProbe: com.edgehybrid.agent.agent.DeviceCapabilityProbe,
+    textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
     val backStack = remember { mutableStateListOf<Int>() }
@@ -254,7 +269,10 @@ fun MainAppScreen(
                 TAB_SETTINGS -> SettingsScreen(
                     keyStore = keyStore,
                     lessonsDao = lessonsDao,
-                    onNavigateBack = ::goBack
+                    onNavigateBack = ::goBack,
+                    localInferenceEngine = localInferenceEngine,
+                    deviceCapabilityProbe = deviceCapabilityProbe,
+                    textEmbedder = textEmbedder
                 )
 
                 TAB_SCHEDULED -> com.edgehybrid.agent.ui.scheduled.ScheduledTasksScreen(

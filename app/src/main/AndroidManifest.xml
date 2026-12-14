@@ -67,6 +67,10 @@
         android:theme="@style/Theme.EdgeHybridAgent"
         android:usesCleartextTraffic="false">
 
+        <!-- LiteRT-LM GPU/NPU backends load these from the system; absent on some firmware. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+
         <provider
             android:name=".phone.HelperHandoffProvider"
             android:authorities="${applicationId}.helper"

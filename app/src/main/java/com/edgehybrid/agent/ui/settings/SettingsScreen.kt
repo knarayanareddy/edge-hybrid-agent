@@ -45,7 +45,10 @@ private const val DEV_MENU_TAPS = 7
 fun SettingsScreen(
     keyStore: SecureKeyStore,
     lessonsDao: LessonsDao,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    localInferenceEngine: com.edgehybrid.agent.agent.LocalLiteRtEngine? = null,
+    deviceCapabilityProbe: com.edgehybrid.agent.agent.DeviceCapabilityProbe? = null,
+    textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
 
@@ -72,6 +75,8 @@ fun SettingsScreen(
 
     var lessons by remember { mutableStateOf<List<LessonEntity>>(emptyList()) }
     var savedSnackbar by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         lessons = lessonsDao.getActiveLessons(15)
@@ -91,6 +96,16 @@ fun SettingsScreen(
             }
         }
     ) { padding ->
+        if (showModels && localInferenceEngine != null && deviceCapabilityProbe != null) {
+            ModelsScreen(
+                probe = deviceCapabilityProbe,
+                engine = localInferenceEngine,
+                textEmbedder = textEmbedder,
+                onNavigateBack = { showModels = false },
+            )
+        } else if (showLicenses) {
+            OpenSourceLicensesScreen(onNavigateBack = { showLicenses = false })
+        } else {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -372,6 +387,35 @@ fun SettingsScreen(
                 }
             }
 
+            // ── Local models (P1) ─────────────────────────────────────────
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Text(
+                    text = "Local models",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(
+                    onClick = { showModels = true },
+                    enabled = localInferenceEngine != null && deviceCapabilityProbe != null,
+                ) { Text("Manage models and device capability") }
+            }
+
+            // ── Legal ──────────────────────────────────────────────────────
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Text(
+                    text = "Open-source licenses",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = { showLicenses = true }) {
+                    Text("View licenses and model terms")
+                }
+            }
+
             // ── Save ───────────────────────────────────────────────────────
             item {
                 Button(
@@ -540,6 +584,7 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
         }
     }
 }

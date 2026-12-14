@@ -7,12 +7,15 @@ Device under test:
 
 | Field | Value |
 | --- | --- |
-| Model number | SM-S918B / SM-S918B/U / … |
-| RAM variant | 8 GB or 12 GB (`adb shell cat /proc/meminfo \| head -1`) |
-| SoC | expect `SM8550` (`adb shell getprop ro.soc.model`) |
-| Android / One UI version | `adb shell getprop ro.build.version.release` / `ro.build.version.oneui` |
-| Free storage | |
-| Build under test | git SHA + flavor |
+| Model number | SM-S918B |
+| RAM variant | `MemTotal` 7.4 GB (reported, not marketing capacity) → classified **EIGHT_GB** |
+| SoC | SM8550 (verified via `getprop ro.soc.model`) |
+| Android / One UI version | Android 17 (SDK 37) / One UI 9.0 (`ro.build.version.oneui` = 90000) |
+| Free storage | 79.4 GB (`StatFs` on `filesDir`, in-app probe) |
+| Build under test | local debug APK, 86 MB, arm64-v8a only (HEAD `8badcdf` + uncommitted P1 work) |
+
+Measured 2026-12-14 on the attached device. The 7.4 GB `MemTotal` matters: classify
+against ~7/11 GB, not 8/12 GB, or this device is wrongly treated as 12 GB class.
 
 ## Cloud-only baseline (before any local engine lands)
 
@@ -30,9 +33,15 @@ Device under test:
 | Model | Backend | TTFT (512 tok prompt) | Prefill tok/s | Decode tok/s | Peak PSS | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Gemma 3 1B (int4) | NPU/GPU/CPU | | | | | initial target ≥ 10 tok/s decode |
-| Gemma 4 E2B | GPU→CPU | | | | | initial target ≥ 8 tok/s decode, TTFT < 3 s |
-| FunctionGemma 270M (Tier-0) | CPU | | | | | p50 < 400 ms per tool decision |
-| EmbeddingGemma 2 270M (P5) | CPU | | | | | indexing throughput |
+| Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, 2.4 GB) | NPU→GPU→CPU | — | — | — | — | **LMK killed the app during load** (`signal 9`, `lmkd` reaped pid); no tokens measured. Not viable on this 8 GB-class device in the main process. |
+| Qwen3-0.6B (ungated substitute, 585 MB) | GPU | — | — | — | — | Loaded and generated on-device; answer quality poor with the full 79-tool system prompt. Not a roadmap target model. |
+| FunctionGemma 270M (Tier-0) | CPU | | | | | p50 < 400 ms per tool decision; repo gated for this HF account (403) |
+| EmbeddingGemma 2 270M (P5) | CPU | | | | | indexing throughput; repo gated for this HF account (403) |
+
+Gemma 3 1B and FunctionGemma files on `litert-community` returned HTTP 403 for the
+available HF account (not on the authorized list), so their targets remain unmeasured.
+Gemma 4 E2B was accessible but too large for the main process here — separate-process
+inference (`P10.2`, `:agent_core`) is a prerequisite before retrying.
 
 ## Sustained load (P10.1)
 
