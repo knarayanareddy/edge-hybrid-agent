@@ -1,5 +1,6 @@
 package com.edgehybrid.agent.di
 
+import android.content.Context
 import com.edgehybrid.agent.BuildConfig
 import com.edgehybrid.agent.agent.AgentLoop
 import com.edgehybrid.agent.agent.AgentOrchestrator
@@ -7,9 +8,14 @@ import com.edgehybrid.agent.agent.AgentPolicy
 import com.edgehybrid.agent.agent.CloudInferenceEngine
 import com.edgehybrid.agent.agent.InferenceEngine
 import com.edgehybrid.agent.agent.KotlinSuspendDelay
+import com.edgehybrid.agent.agent.LocalLiteRtEngine
 import com.edgehybrid.agent.agent.MonotonicClock
 import com.edgehybrid.agent.agent.ProviderSettings
 import com.edgehybrid.agent.agent.SuspendDelay
+import com.edgehybrid.agent.flags.FeatureFlag
+import com.edgehybrid.agent.flags.FeatureFlags
+import com.edgehybrid.agent.flags.FlagStore
+import com.edgehybrid.agent.flags.SharedPreferencesFlagStore
 import com.edgehybrid.agent.tool.BuiltInSkillLoader
 import com.edgehybrid.agent.tool.McpClient
 import com.edgehybrid.agent.tool.McpSettings
@@ -19,6 +25,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
@@ -31,12 +38,6 @@ import kotlinx.serialization.json.Json
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AgentBindingsModule {
-    @Binds
-    @Singleton
-    abstract fun bindInferenceEngine(
-        implementation: CloudInferenceEngine
-    ): InferenceEngine
-
     @Binds
     @Singleton
     abstract fun bindAgentLoop(
@@ -106,6 +107,27 @@ object AgentInfrastructureModule {
             endpoint = BuildConfig.MCP_ENDPOINT,
             bearerToken = BuildConfig.MCP_BEARER_TOKEN.takeIf(String::isNotBlank)
         )
+
+    /**
+     * The local engine is bound only when `local_inference` is enabled. Default OFF keeps
+     * the existing cloud path untouched until a model is actually installed on device.
+     */
+    @Provides
+    @Singleton
+    fun provideInferenceEngine(
+        cloud: CloudInferenceEngine,
+        local: LocalLiteRtEngine,
+        flags: FeatureFlags,
+    ): InferenceEngine = if (flags.isEnabled(FeatureFlag.LOCAL_INFERENCE)) local else cloud
+
+    @Provides
+    @Singleton
+    fun provideFlagStore(@ApplicationContext context: Context): FlagStore =
+        SharedPreferencesFlagStore(context)
+
+    @Provides
+    @Singleton
+    fun provideFeatureFlags(store: FlagStore): FeatureFlags = FeatureFlags(store)
 
     @Provides
     @Singleton

@@ -26,7 +26,8 @@ class ConfirmationCoordinator @Inject constructor(
 ) {
 
     private class Pending(
-        val confirmationId: String,
+        /** null for consent prompts: they carry no executable action. */
+        val confirmationId: String?,
         val deferred: CompletableDeferred<Boolean>
     )
 
@@ -47,9 +48,26 @@ class ConfirmationCoordinator @Inject constructor(
             val answer = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { entry.deferred.await() }
             if (answer != true) {
                 // Declined or timed out: drop the executable entry so it can never run.
-                registry.cancel(entry.confirmationId)
+                registry.cancel(entry.confirmationId!!)
             }
             return answer == true
+        } finally {
+            pending.remove(callId)
+        }
+    }
+
+    /**
+     * Suspends until the user answers a consent prompt (sensitive-data read or outbound
+     * send). Unlike [requestApproval] this carries no executable action, so there is
+     * nothing in the registry to cancel — and nothing a forged id could run.
+     *
+     * Same fail-closed contract: no answer within the timeout means denied.
+     */
+    suspend fun requestConsent(callId: String, confirmation: ActionConfirmation): Boolean {
+        val entry = Pending(confirmationId = null, deferred = CompletableDeferred())
+        pending[callId] = entry
+        try {
+            return withTimeoutOrNull(REQUEST_TIMEOUT_MS) { entry.deferred.await() } == true
         } finally {
             pending.remove(callId)
         }
@@ -62,7 +80,7 @@ class ConfirmationCoordinator @Inject constructor(
     /** Called from the UI when the user dismisses or declines. */
     fun decline(callId: String): Boolean {
         val entry = pending[callId] ?: return false
-        registry.cancel(entry.confirmationId)
+        entry.confirmationId?.let(registry::cancel)
         return entry.deferred.complete(false)
     }
 
@@ -72,7 +90,7 @@ class ConfirmationCoordinator @Inject constructor(
     /** Cancels every outstanding request; used when generation is aborted. */
     fun cancelAll() {
         pending.entries.forEach { (callId, entry) ->
-            registry.cancel(entry.confirmationId)
+            entry.confirmationId?.let(registry::cancel)
             entry.deferred.complete(false)
             pending.remove(callId)
         }

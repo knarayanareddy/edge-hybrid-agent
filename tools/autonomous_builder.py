@@ -7,10 +7,11 @@ with an automated cascading fallback across models if rate limits (429) or timeo
 
 Features:
 - Cascading LLM client: Gemini 3.8 Flash -> Gemini Flash Lite -> OpenRouter -> Groq
-- Self-evaluation loop: Heuristic static inspection + LLM reviewer + false-positive gate
-- Auto-correction: Feeds review critiques back to the synthesizer until quality score >= 85
+- Self-evaluation loop: heuristic static inspection + LLM reviewer (advisory only)
+- Acceptance gate: `./gradlew :app:testDebugUnitTest :app:assembleDebug` must pass; no commit without it
+- Auto-correction: feeds failed build output back to the synthesizer on every attempt
 - Persistent Learning Ledger: Logs lessons and edge cases to lessons_learned.jsonl
-- Automated Git commits and pushes after each verified phase
+- Automated Git commits and pushes only after compile + test are green
 """
 
 import os
@@ -23,7 +24,7 @@ import logging
 import argparse
 import subprocess
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import urllib.request
 import urllib.error
 
@@ -473,6 +474,12 @@ EXACT REQUIRED FILES TO GENERATE (3 files total):
 class AutonomousPhaseBuilder:
     """Manages the generation, self-evaluation, and persistence of each engineering phase."""
 
+    # Only these commands decide acceptance. The LLM reviewer is advisory.
+    BUILD_CHECKS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+        ("unit tests", (":app:testDebugUnitTest",)),
+        ("debug APK", (":app:assembleDebug",)),
+    )
+
     def __init__(self, llm: CascadingLLMClient, logger: logging.Logger, max_attempts: int = 6):
         self.llm = llm
         self.logger = logger
@@ -656,12 +663,55 @@ Respond in JSON only:
         with open(LESSONS_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
 
-    def write_files(self, files_map: Dict[str, str]):
+    @staticmethod
+    def _run_gradle(tasks: Tuple[str, ...]) -> Tuple[bool, str]:
+        """Run Gradle with the same task names CI uses. No compiler, no acceptance."""
+        cmd = ["bash", "./gradlew", *tasks, "--no-daemon", "--console=plain"]
+        try:
+            proc = subprocess.run(
+                cmd, cwd=BASE_DIR, capture_output=True, text=True, timeout=1800
+            )
+        except Exception as exc:
+            return False, f"could not run {' '.join(cmd)}: {exc}"
+        output = (proc.stdout or "") + (proc.stderr or "")
+        return proc.returncode == 0, output
+
+    def verify_build(
+        self,
+        runner: Optional[Callable[[Tuple[str, ...]], Tuple[bool, str]]] = None,
+    ) -> Tuple[bool, str]:
+        """Accept only when unit tests and the debug APK both succeed."""
+        run = runner or self._run_gradle
+        for label, tasks in self.BUILD_CHECKS:
+            ok, output = run(tasks)
+            if not ok:
+                tail = output[-4000:] if output else "(no output)"
+                return False, f"{label} failed:\n{tail}"
+        return True, "testDebugUnitTest + assembleDebug passed"
+
+    def write_files(self, files_map: Dict[str, str]) -> Dict[str, Optional[str]]:
+        """Write generated files and snapshot the prior state for rollback."""
+        snapshot: Dict[str, Optional[str]] = {}
         for rel_path, code in files_map.items():
             full_path = BASE_DIR / rel_path
+            snapshot[rel_path] = (
+                full_path.read_text(encoding="utf-8") if full_path.exists() else None
+            )
             full_path.parent.mkdir(parents=True, exist_ok=True)
             full_path.write_text(code, encoding="utf-8")
             self.logger.info(f"Wrote file: {rel_path} ({len(code)} chars)")
+        return snapshot
+
+    @staticmethod
+    def restore_files(snapshot: Dict[str, Optional[str]]):
+        """Put every generated file back exactly as it was before the attempt."""
+        for rel_path, original in snapshot.items():
+            full_path = BASE_DIR / rel_path
+            if original is None:
+                if full_path.exists():
+                    full_path.unlink()
+            else:
+                full_path.write_text(original, encoding="utf-8")
 
     def commit_and_push(self, phase_id: str, title: str):
         try:
@@ -712,21 +762,35 @@ Respond in JSON only:
                 critique = "Static check failures:\n" + "\n".join(static_flaws)
                 continue
 
-            # Advisory Review
+            # Advisory review — informs the next attempt, never gates acceptance.
             passes, score, flaws = self.llm_self_review(phase_id, phase_spec, files_map)
-            self.logger.info(f"[{phase_id}] Evaluation Score: {score}/100. Passes: {passes}")
+            self.logger.info(f"[{phase_id}] Advisory review: {score}/100, passes={passes}")
 
-            # Accept if passes, score >= 70, or on final attempt if static check is clean
-            if passes or score >= 70 or (attempt >= 3 and static_ok):
-                self.logger.info(f"[{phase_id}] ACCEPTED by Goal-Driven Evaluation! Writing code to disk...")
-                self.write_files(files_map)
-                self.record_lesson(phase_id, f"Phase {phase_id} succeeded with score {score}.", "success")
+            # Compile + test is the only acceptance gate. Write first so Gradle
+            # sees the candidate, then either commit it or roll it back.
+            snapshot = self.write_files(files_map)
+            build_ok, build_detail = self.verify_build()
+            if build_ok:
+                self.logger.info(f"[{phase_id}] ACCEPTED — compile + test gate green.")
+                self.record_lesson(
+                    phase_id,
+                    f"Phase {phase_id} passed compile+test gate (advisory {score}/100).",
+                    "success",
+                )
                 self.commit_and_push(phase_id, phase_title)
                 return True
-            else:
-                self.logger.warning(f"[{phase_id}] Refinement needed (Score {score}). Flaws: {flaws}")
-                critique = f"Review feedback (Score {score}/100). Please resolve these exact issues:\n" + "\n".join(flaws)
-                self.record_lesson(phase_id, f"Phase {phase_id} refinement needed: {flaws[:2]}", "refinement")
+
+            self.restore_files(snapshot)
+            self.logger.warning(f"[{phase_id}] Build gate failed; generated files rolled back.")
+            self.record_lesson(
+                phase_id,
+                f"Phase {phase_id} failed compile+test gate: {build_detail[:200]}",
+                "build_failed",
+            )
+            critique = (
+                "The last candidate failed `./gradlew :app:testDebugUnitTest "
+                ":app:assembleDebug`. Fix these exact errors:\n" + build_detail[-4000:]
+            )
 
         self.logger.error(f"[{phase_id}] Exhausted attempts.")
         return False

@@ -3,11 +3,17 @@ package com.edgehybrid.agent.agent
 import com.edgehybrid.agent.data.model.ChatMessage
 import com.edgehybrid.agent.data.model.ChatRoles
 import com.edgehybrid.agent.data.model.ModelToolCall
+import com.edgehybrid.agent.flags.FeatureFlag
+import com.edgehybrid.agent.flags.FeatureFlags
+import com.edgehybrid.agent.nativeactions.ActionConfirmation
+import com.edgehybrid.agent.nativeactions.ActionRiskTier
+import com.edgehybrid.agent.nativeactions.ConfirmationDetail
 import com.edgehybrid.agent.tool.ToolCatalog
 import com.edgehybrid.agent.tool.ToolExecutionOutcome
 import com.edgehybrid.agent.tool.ToolGateway
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -37,7 +43,11 @@ class AgentOrchestrator @Inject constructor(
     // ledger had a full DAO-backed implementation that no code path ever read or
     // wrote, so the "self-correcting" claim was inert. They are constructor deps
     // precisely so they cannot be omitted again without a compile error.
-    private val contextProvider: AgentContextProvider
+    private val contextProvider: AgentContextProvider,
+    // Sensitive-data consent (roadmap 6.2). Defaults keep hand-built test doubles
+    // simple; Hilt injects the singletons in the real app.
+    private val sensitiveDataGuard: SensitiveDataGuard = SensitiveDataGuard(),
+    private val flags: FeatureFlags = FeatureFlags()
 ) : AgentLoop {
 
     override fun streamChat(history: List<ChatMessage>): Flow<AgentStreamEvent> =
@@ -126,12 +136,16 @@ class AgentOrchestrator @Inject constructor(
         var firstTokenAtNanos: Long? = null
         var streamRecoveryCount = 0
         var iteration = 0
+        // One outbound confirmation per agent run; never persisted across runs.
+        val outboundConsent = OutboundConsent()
 
         while (iteration < policy.maxIterations) {
             iteration += 1
             val turnStartedAtNanos = clock.nowNanos()
             val currentTurnText = StringBuilder()
             var completedTurn: ModelTurn? = null
+
+            if (!confirmSensitiveOutbound(outboundConsent)) return
 
             try {
                 inferenceEngine.streamChat(
@@ -266,6 +280,78 @@ class AgentOrchestrator @Inject constructor(
         )
     }
 
+    private fun sensitiveConsentEnabled(): Boolean =
+        flags.isEnabled(FeatureFlag.GALLERY_SKILLS)
+
+    /** A consent record is inert: no executable action is registered for its id. */
+    private fun consentConfirmation(
+        tool: String,
+        title: String,
+        summary: String,
+        types: Set<SensitiveDataType>,
+    ): ActionConfirmation = ActionConfirmation(
+        id = UUID.randomUUID().toString(),
+        tool = tool,
+        title = title,
+        summary = summary,
+        tier = ActionRiskTier.CONFIRM_STRICT,
+        details = types.map { ConfirmationDetail("Data", it.label) },
+        warning = "Consent applies to this conversation only.",
+    )
+
+    /**
+     * Re-confirm before conversation context carrying sensitive data goes to the cloud.
+     * No answer (decline or timeout) blocks the request; it never falls through.
+     */
+    private class OutboundConsent(var granted: Boolean = false)
+
+    private suspend fun FlowCollector<AgentStreamEvent>.confirmSensitiveOutbound(
+        state: OutboundConsent
+    ): Boolean {
+        if (!sensitiveConsentEnabled() || state.granted) return true
+        val decision = sensitiveDataGuard.checkOutbound(
+            channel = OutboundChannel.CLOUD,
+            userCanConfirm = true,
+        )
+        return when (decision) {
+            SensitiveDataGuard.OutboundDecision.Allowed -> true
+
+            is SensitiveDataGuard.OutboundDecision.Denied -> {
+                emit(AgentStreamEvent.Failed(decision.reason))
+                false
+            }
+
+            is SensitiveDataGuard.OutboundDecision.RequiresConfirmation -> {
+                val consentCallId = "sensitive_outbound:${UUID.randomUUID()}"
+                val confirmation = consentConfirmation(
+                    tool = "sensitive_outbound",
+                    title = "Send sensitive context to the cloud?",
+                    summary = decision.reason,
+                    types = decision.types,
+                )
+                emit(AgentStreamEvent.ConfirmationRequired(consentCallId, confirmation))
+                val granted = confirmationCoordinator.requestConsent(consentCallId, confirmation)
+                if (!granted) {
+                    emit(
+                        AgentStreamEvent.ConfirmationDeclined(
+                            callId = consentCallId,
+                            reason = "Sensitive context was not approved for cloud.",
+                        )
+                    )
+                    emit(
+                        AgentStreamEvent.Failed(
+                            "Blocked: sensitive context was not approved for cloud."
+                        )
+                    )
+                    false
+                } else {
+                    state.granted = true
+                    true
+                }
+            }
+        }
+    }
+
     /**
      * Executes model-authored tool calls, forcing every non-read-only call through the
      * confirmation gate before it can touch the device.
@@ -290,6 +376,10 @@ class AgentOrchestrator @Inject constructor(
             )
 
             val outcome = runGatedToolCall(call, catalog)
+            if (sensitiveConsentEnabled() && !outcome.isError) {
+                // Only a successful read actually puts device data into context.
+                sensitiveDataGuard.markInContext(sensitiveDataGuard.readTypesFor(call.function.name))
+            }
             android.util.Log.i(
                 "AgentOrchestrator",
                 "Tool ${call.function.name} -> isError=${outcome.isError}, content=${outcome.content.take(300)}"
@@ -321,6 +411,30 @@ class AgentOrchestrator @Inject constructor(
         call: ModelToolCall,
         catalog: ToolCatalog
     ): ToolExecutionOutcome {
+        // Sensitive reads need consent even when their normal tier is AUTO_APPROVE.
+        // This runs before the tool executes and before any device data is loaded.
+        if (sensitiveConsentEnabled()) {
+            val needed = sensitiveDataGuard.needsReadConsent(call.function.name)
+            if (needed.isNotEmpty()) {
+                val confirmation = consentConfirmation(
+                    tool = call.function.name,
+                    title = "Allow access to ${needed.joinToString { it.label }}",
+                    summary = "'${call.function.name}' will read " +
+                        needed.joinToString { it.label } + " from this device.",
+                    types = needed,
+                )
+                emit(AgentStreamEvent.ConfirmationRequired(call.id, confirmation))
+                val granted = confirmationCoordinator.requestConsent(call.id, confirmation)
+                if (!granted) {
+                    val reason = "Consent to read ${needed.joinToString { it.label }} was denied."
+                    contextProvider.onConfirmationRejected(call.function.name, reason)
+                    emit(AgentStreamEvent.ConfirmationDeclined(callId = call.id, reason = reason))
+                    return ToolExecutionOutcome(content = declinedContent(reason), isError = true)
+                }
+                sensitiveDataGuard.allowRead(needed)
+            }
+        }
+
         // Remote MCP tools can have arbitrary side effects on a server we do not
         // control, so they are always confirmed: there is no auto-approve tier for them.
         val isRemote = call.function.name in catalog.remoteToolNames

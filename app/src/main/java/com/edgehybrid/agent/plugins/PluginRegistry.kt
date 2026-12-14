@@ -28,7 +28,9 @@ data class PluginEntry(
 @Singleton
 class PluginRegistry(
     private val httpClient: HttpClient,
-    private val keyStore: SecureKeyStore? = null
+    private val keyStore: SecureKeyStore? = null,
+    private val securityPolicy: PluginSecurityPolicy = PluginSecurityPolicy(),
+    private val auditLog: PluginAuditLog = PluginAuditLog()
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val executor = PluginActionExecutor(httpClient)
@@ -71,18 +73,39 @@ class PluginRegistry(
         return toolDefs
     }
 
+    /** Last rejection reason, surfaced to Settings/UI instead of silently ignoring. */
+    @Volatile
+    var lastRejectionReason: String? = null
+        private set
+
     fun registerManifest(
         manifest: PluginManifest,
         openApiJsonStr: String,
         token: String? = null
-    ): List<ToolDefinition> = registerOpenApi(
-        id = manifest.nameForModel,
-        name = manifest.nameForHuman,
-        description = manifest.descriptionForHuman,
-        openApiJsonStr = openApiJsonStr,
-        overrideBaseUrl = null,
-        token = token
-    )
+    ): List<ToolDefinition> {
+        when (val verdict = securityPolicy.verify(manifest)) {
+            PluginSecurityPolicy.Verdict.Accepted -> Unit
+            is PluginSecurityPolicy.Verdict.Rejected -> {
+                lastRejectionReason = verdict.reason
+                auditLog.record(
+                    pluginId = manifest.nameForModel,
+                    toolName = "manifest",
+                    arguments = "",
+                    status = "rejected: ${verdict.reason}",
+                )
+                return emptyList()
+            }
+        }
+        lastRejectionReason = null
+        return registerOpenApi(
+            id = manifest.nameForModel,
+            name = manifest.nameForHuman,
+            description = manifest.descriptionForHuman,
+            openApiJsonStr = openApiJsonStr,
+            overrideBaseUrl = null,
+            token = token
+        )
+    }
 
     fun listPlugins(): List<PluginEntry> = plugins.values.toList()
 
@@ -111,15 +134,19 @@ class PluginRegistry(
         val mapping = endpointsByTool[toolName] ?: return null
         val (plugin, endpoint) = mapping
         if (!plugin.isEnabled) {
+            auditLog.record(plugin.id, toolName, arguments.toString(), "disabled")
             return ToolExecutionOutcome("""{"error": "Plugin ${plugin.id} is disabled"}""", isError = true)
         }
 
         val token = pluginTokens[plugin.id] ?: keyStore?.getMcpServerToken("plugin:${plugin.id}").takeIf { !it.isNullOrBlank() }
-        return executor.execute(
+        val outcome = executor.execute(
             baseUrl = plugin.baseUrl,
             endpoint = endpoint,
             arguments = arguments,
             bearerToken = token
         )
+        // Arguments are hashed, never stored: they can contain user data or credentials.
+        auditLog.record(plugin.id, toolName, arguments.toString(), if (outcome.isError) "error" else "ok")
+        return outcome
     }
 }

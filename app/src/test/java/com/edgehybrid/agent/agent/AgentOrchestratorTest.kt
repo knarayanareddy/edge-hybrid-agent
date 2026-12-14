@@ -2,6 +2,9 @@ package com.edgehybrid.agent.agent
 
 import com.edgehybrid.agent.data.model.ChatMessage
 import com.edgehybrid.agent.data.model.ChatRoles
+import com.edgehybrid.agent.flags.FeatureFlag
+import com.edgehybrid.agent.flags.FeatureFlags
+import com.edgehybrid.agent.flags.InMemoryFlagStore
 import com.edgehybrid.agent.data.model.FunctionDefinition
 import com.edgehybrid.agent.data.model.ModelToolCall
 import com.edgehybrid.agent.data.model.ToolCallFunction
@@ -15,9 +18,12 @@ import com.edgehybrid.agent.tool.ToolExecutionOutcome
 import com.edgehybrid.agent.tool.ToolGateway
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -103,10 +109,87 @@ class AgentOrchestratorTest {
         assertTrue(hiddenContinuation.content!!.contains("Continue the interrupted"))
     }
 
+    @Test
+    fun `sensitive read asks consent and never runs when declined`() = runTest {
+        val flagStore = InMemoryFlagStore()
+        val flags = FeatureFlags(flagStore)
+        flags.setEnabled(FeatureFlag.GALLERY_SKILLS, true)
+        val guard = SensitiveDataGuard()
+        val coordinator = ConfirmationCoordinator(
+            com.edgehybrid.agent.nativeactions.ActionConfirmationRegistry()
+        )
+        val engine = ContactsScriptedEngine()
+        val orchestrator = createOrchestrator(
+            engine = engine,
+            skillLoader = RecordingSkillLoader(),
+            flags = flags,
+            guard = guard,
+            consentCoordinator = coordinator
+        )
+
+        val events = mutableListOf<AgentStreamEvent>()
+        val collection = launch {
+            orchestrator.streamChat(
+                listOf(ChatMessage(role = ChatRoles.USER, content = "find my contacts"))
+            ).collect { events += it }
+        }
+        withTimeout(3_000) {
+            while (events.none { it is AgentStreamEvent.ConfirmationRequired }) delay(10)
+        }
+        val consent = events.filterIsInstance<AgentStreamEvent.ConfirmationRequired>().first()
+        assertEquals("search_contacts", consent.confirmation.tool)
+        coordinator.decline(consent.callId)
+        collection.join()
+
+        assertTrue(events.any { it is AgentStreamEvent.ConfirmationDeclined })
+        assertFalse(
+            "a declined sensitive read must never execute",
+            events.any { it is AgentStreamEvent.ToolExecutionCompleted && it.succeeded },
+        )
+        assertTrue(
+            "consent was declined, so the source must stay unapproved",
+            guard.needsReadConsent("search_contacts").isNotEmpty(),
+        )
+    }
+
+    private class ContactsScriptedEngine : InferenceEngine {
+        override fun streamChat(
+            messages: List<ChatMessage>,
+            tools: List<ToolDefinition>
+        ): Flow<CloudStreamEvent> = flow {
+            val hasToolResult = messages.any { it.role == ChatRoles.TOOL }
+            if (!hasToolResult) {
+                emit(
+                    CloudStreamEvent.TurnCompleted(
+                        ModelTurn(
+                            content = "",
+                            toolCalls = listOf(
+                                toolCall("call-contacts", "search_contacts", buildJsonObject {})
+                            ),
+                            finishReason = "tool_calls",
+                            usage = TokenUsage(1, 1, true),
+                            timeToFirstTokenMs = 1,
+                            generationTimeMs = 1
+                        )
+                    )
+                )
+            } else {
+                emit(
+                    CloudStreamEvent.TurnCompleted(
+                        ModelTurn("Done", emptyList(), "stop", TokenUsage(1, 1, true), 1, 1)
+                    )
+                )
+            }
+        }
+    }
+
     private fun createOrchestrator(
         engine: InferenceEngine,
         skillLoader: SkillLoader,
-        delay: SuspendDelay = RecordingDelay()
+        delay: SuspendDelay = RecordingDelay(),
+        flags: FeatureFlags = FeatureFlags(),
+        guard: SensitiveDataGuard = SensitiveDataGuard(),
+        consentCoordinator: ConfirmationCoordinator? = null
     ): AgentOrchestrator {
         val gateway = ToolGateway(
             skillLoader = skillLoader,
@@ -115,7 +198,7 @@ class AgentOrchestratorTest {
             mcpClient = DisabledMcpClient
         )
         val registry = com.edgehybrid.agent.nativeactions.ActionConfirmationRegistry()
-        val coordinator = ConfirmationCoordinator(registry)
+        val coordinator = consentCoordinator ?: ConfirmationCoordinator(registry)
         return AgentOrchestrator(
             inferenceEngine = engine,
             toolGateway = gateway,
@@ -136,7 +219,9 @@ class AgentOrchestratorTest {
                 userMemoryDao = NoMemoryDao(),
                 skillSource = NoSkills,
                 skillRegistry = com.edgehybrid.agent.skills.MultiTieredSkillRegistry()
-            )
+            ),
+            sensitiveDataGuard = guard,
+            flags = flags
         )
     }
 

@@ -80,7 +80,9 @@ class ChatViewModel @Inject constructor(
         ),
     private val keyStore: com.edgehybrid.agent.data.local.SecureKeyStore? = null,
     private val groqWhisperService: com.edgehybrid.agent.data.remote.GroqWhisperService? = null,
-    private val chatDao: com.edgehybrid.agent.data.local.ChatDao? = null
+    private val chatDao: com.edgehybrid.agent.data.local.ChatDao? = null,
+    private val sensitiveDataGuard: com.edgehybrid.agent.agent.SensitiveDataGuard =
+        com.edgehybrid.agent.agent.SensitiveDataGuard()
 ) : ViewModel() {
 
     companion object {
@@ -410,6 +412,9 @@ class ChatViewModel @Inject constructor(
         targetAssistantMessageId: String? = null
     ) {
         val assistantMessageId = targetAssistantMessageId ?: UUID.randomUUID().toString()
+        // The guard is a singleton shared with AgentOrchestrator; consent is scoped to
+        // the session the user is actually looking at.
+        sensitiveDataGuard.activeConversationId = mutableUiState.value.currentSessionId
         pendingRetry = PendingRetry(
             baseHistory = baseHistory,
             assistantMessageId = assistantMessageId,

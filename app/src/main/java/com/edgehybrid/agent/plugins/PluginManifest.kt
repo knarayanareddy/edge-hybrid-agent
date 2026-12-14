@@ -36,7 +36,13 @@ data class PluginManifest(
     val contactEmail: String? = null,
 
     @SerialName("legal_info_url")
-    val legalInfoUrl: String? = null
+    val legalInfoUrl: String? = null,
+
+    /** Explicit capabilities the plugin is allowed to use. Never inferred from text. */
+    val scopes: List<String> = emptyList(),
+
+    /** Base64 RSA-SHA256 signature over [PluginSecurityPolicy.canonical]. */
+    val signature: String? = null
 )
 
 @Serializable
