@@ -85,6 +85,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 
+    @Inject
+    lateinit var mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -102,7 +105,8 @@ class MainActivity : ComponentActivity() {
                     infoBoxStore = infoBoxStore,
                     localInferenceEngine = localInferenceEngine,
                     deviceCapabilityProbe = deviceCapabilityProbe,
-                    textEmbedder = textEmbedder
+                    textEmbedder = textEmbedder,
+                    mediaSearchStore = mediaSearchStore
                 )
             }
         }
@@ -119,6 +123,7 @@ private const val TAB_SCHEDULED = 5
 private const val TAB_LIBRARY   = 6
 private const val TAB_MEMORY    = 7
 private const val TAB_INFO_BOX  = 8
+private const val TAB_MEDIA     = 9
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -134,7 +139,8 @@ fun MainAppScreen(
     infoBoxStore: com.edgehybrid.agent.infobox.InfoBoxStore,
     localInferenceEngine: com.edgehybrid.agent.agent.LocalLiteRtEngine,
     deviceCapabilityProbe: com.edgehybrid.agent.agent.DeviceCapabilityProbe,
-    textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder
+    textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder,
+    mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
     val backStack = remember { mutableStateListOf<Int>() }
@@ -181,6 +187,7 @@ fun MainAppScreen(
         TAB_LIBRARY   -> "Library"
         TAB_MEMORY    -> "Memory & Personalization"
         TAB_INFO_BOX  -> "Info Box"
+        TAB_MEDIA     -> "Media Search"
         else          -> "Chat"
     }
 
@@ -247,7 +254,8 @@ fun MainAppScreen(
                     onOpenScheduled = { navigateTo(TAB_SCHEDULED) },
                     onOpenLibrary = { navigateTo(TAB_LIBRARY) },
                     onOpenMemory = { navigateTo(TAB_MEMORY) },
-                    onOpenInfoBox = { navigateTo(TAB_INFO_BOX) }
+                    onOpenInfoBox = { navigateTo(TAB_INFO_BOX) },
+                    onOpenMedia = { navigateTo(TAB_MEDIA) }
                 )
 
                 TAB_SKILLS -> SkillsScreen(
@@ -288,6 +296,11 @@ fun MainAppScreen(
                 TAB_MEMORY -> com.edgehybrid.agent.ui.memory.MemoryManagerScreen(
                     userMemoryDao = userMemoryDao,
                     onNavigateBack = ::goBack
+                )
+
+                TAB_MEDIA -> com.edgehybrid.agent.ui.media.MediaSearchScreen(
+                    embedder = textEmbedder,
+                    store = mediaSearchStore,
                 )
 
                 TAB_INFO_BOX -> com.edgehybrid.agent.ui.infobox.InfoBoxScreen(

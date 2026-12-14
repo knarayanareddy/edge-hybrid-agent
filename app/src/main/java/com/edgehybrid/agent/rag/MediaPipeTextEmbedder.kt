@@ -1,7 +1,9 @@
 package com.edgehybrid.agent.rag
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
+import com.google.mediapipe.framework.image.BitmapImageBuilder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
@@ -74,6 +76,24 @@ class MediaPipeTextEmbedder @Inject constructor(
             if (floatEmb.size == dimension) floatEmb else null
         } catch (e: Exception) {
             Log.e("MediaPipeTextEmbedder", "embedText failed", e)
+            null
+        }
+    }
+
+    /** Image embedding for Instant Media Search (same 768-dim shared space as text). */
+    fun embedImage(bitmap: Bitmap): FloatArray? {
+        val emb = embedder ?: return null
+        return try {
+            val image = BitmapImageBuilder(bitmap).build()
+            image.use {
+                val result = emb.embedImage(it)
+                val embeddings = result.embeddings()
+                if (embeddings.isEmpty()) return null
+                val vector = embeddings[0].floatEmbedding()
+                if (vector.size == dimension) vector else null
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "embedImage failed", e)
             null
         }
     }

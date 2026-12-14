@@ -42,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
@@ -114,7 +115,8 @@ fun ChatRoute(
     onOpenScheduled: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenMemory: () -> Unit = {},
-    onOpenInfoBox: () -> Unit = {}
+    onOpenInfoBox: () -> Unit = {},
+    onOpenMedia: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ChatScreen(
@@ -134,7 +136,8 @@ fun ChatRoute(
         onOpenScheduled = onOpenScheduled,
         onOpenLibrary = onOpenLibrary,
         onOpenMemory = onOpenMemory,
-        onOpenInfoBox = onOpenInfoBox
+        onOpenInfoBox = onOpenInfoBox,
+        onOpenMedia = onOpenMedia
     )
 }
 
@@ -157,7 +160,8 @@ fun ChatScreen(
     onOpenScheduled: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenMemory: () -> Unit = {},
-    onOpenInfoBox: () -> Unit = {}
+    onOpenInfoBox: () -> Unit = {},
+    onOpenMedia: () -> Unit = {}
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -502,6 +506,23 @@ fun ChatScreen(
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text("Info Box", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        onClick = { onToggleDrawer(false); onOpenMedia() },
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.Collections, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Instant Media Search", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
