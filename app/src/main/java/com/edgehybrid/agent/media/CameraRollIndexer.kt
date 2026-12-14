@@ -10,15 +10,11 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +27,9 @@ import kotlin.coroutines.coroutineContext
  * incremental and resumable), embeds each thumbnail with EmbeddingGemma 2, and persists the vector.
  * Bounded by [maxImages] to keep a first run from churning the whole roll; re-running picks up
  * where the store left off.
+ *
+ * The class is driven by [SmartAlbumIndexWorker]; [index] additionally mirrors its progress into
+ * [progress] so a foreground screen can render the same run.
  */
 @Singleton
 class CameraRollIndexer @Inject constructor(
@@ -49,39 +48,19 @@ class CameraRollIndexer @Inject constructor(
         val message: String,
     )
 
+    private val _progress = MutableStateFlow(IDLE)
+    val progress: StateFlow<Progress> = _progress.asStateFlow()
+
     fun hasPermission(): Boolean = granted(Manifest.permission.READ_MEDIA_IMAGES) || granted(PARTIAL)
 
     private fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Application-scoped runner state so indexing survives navigation away from the screen
-     * (the previous UI-scoped coroutine was cancelled when the composable left composition).
-     */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val _progress = MutableStateFlow(IDLE)
-    val progress: StateFlow<Progress> = _progress.asStateFlow()
-    @Volatile private var job: Job? = null
-
-    val isIndexing: Boolean get() = job?.isActive == true
-
-    /** Starts a background indexing run, unless one is already active. Returns false if already running. */
-    fun start(maxImages: Int = MAX_IMAGES): Boolean {
-        if (job?.isActive == true) return false
-        _progress.value = IDLE.copy(done = false, message = "Starting…")
-        job = scope.launch {
-            try {
-                index(maxImages) { _progress.value = it }
-            } catch (e: Exception) {
-                Log.w(TAG, "Indexing run failed", e)
-                _progress.value = IDLE.copy(done = true, message = "Indexing stopped: ${e.message}")
-            }
-        }
-        return true
-    }
-
-    /**
      * Indexes up to [maxImages] camera-roll photos not already present.
+     *
+     * Every progress transition is published to [progress] and to [onProgress]. Cancellation
+     * (e.g. WorkManager stopping the worker) propagates as a [kotlinx.coroutines.CancellationException].
      *
      * @param onProgress invoked on the calling coroutine for each transition; keep it cheap.
      */
@@ -89,17 +68,19 @@ class CameraRollIndexer @Inject constructor(
         maxImages: Int = MAX_IMAGES,
         onProgress: (Progress) -> Unit = {},
     ): Progress = withContext(Dispatchers.IO) {
+        report(onProgress, IDLE.copy(done = false, message = "Scanning…"))
+
         if (!hasPermission()) {
-            return@withContext Progress(0, 0, 0, 0, true, "Photo access not granted.")
+            return@withContext report(onProgress, IDLE.copy(message = "Photo access not granted."))
         }
 
         val images = queryImages(maxImages)
         if (images.isEmpty()) {
-            return@withContext Progress(0, 0, 0, 0, true, "No photos found.")
+            return@withContext report(onProgress, IDLE.copy(message = "No photos found."))
         }
 
         val existing = store.indexedIds()
-        onProgress(Progress(images.size, 0, 0, 0, false, "Found ${images.size} photos."))
+        report(onProgress, Progress(images.size, 0, 0, 0, false, "Found ${images.size} photos."))
 
         var scanned = 0
         var indexed = 0
@@ -117,24 +98,34 @@ class CameraRollIndexer @Inject constructor(
             val bitmap = thumbnails.load(Uri.parse(image.record.uri), image.record.id) ?: continue
             val vector = embedder.embedImage(bitmap)
             if (vector == null) {
-                val abort = Progress(
-                    images.size, scanned, indexed, skipped, true,
-                    "Embedding model not loaded — load EmbeddingGemma 2 first.",
+                return@withContext report(
+                    onProgress,
+                    Progress(
+                        images.size, scanned, indexed, skipped, true,
+                        "Embedding model not loaded — load EmbeddingGemma 2 first.",
+                    ),
                 )
-                onProgress(abort)
-                return@withContext abort
             }
             store.index(image.record, vector)
             indexed++
 
-            onProgress(
-                Progress(images.size, scanned, indexed, skipped, false, "Indexed $indexed / ${images.size}…")
+            report(
+                onProgress,
+                Progress(images.size, scanned, indexed, skipped, false, "Indexed $indexed / ${images.size}…"),
             )
         }
 
         thumbnails.prune()
-        Progress(images.size, scanned, indexed, skipped, true, "Indexed $indexed new photo(s), skipped $skipped.")
-            .also(onProgress)
+        report(
+            onProgress,
+            Progress(images.size, scanned, indexed, skipped, true, "Indexed $indexed new photo(s), skipped $skipped."),
+        )
+    }
+
+    private fun report(onProgress: (Progress) -> Unit, value: Progress): Progress {
+        _progress.value = value
+        onProgress(value)
+        return value
     }
 
     private fun queryImages(limit: Int): List<Row> {
@@ -169,7 +160,7 @@ class CameraRollIndexer @Inject constructor(
     companion object {
         private const val TAG = "CameraRollIndexer"
         private const val ID_PREFIX = "photo:"
-        private const val MAX_IMAGES = 2000
+        const val MAX_IMAGES = 2000
         private val PARTIAL = Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
 
         val IDLE = Progress(0, 0, 0, 0, done = true, message = "Idle.")

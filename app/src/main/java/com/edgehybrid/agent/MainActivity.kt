@@ -94,6 +94,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var thumbnailCache: com.edgehybrid.agent.media.ThumbnailCache
 
+    @Inject
+    lateinit var smartAlbumIndexScheduler: com.edgehybrid.agent.media.SmartAlbumIndexScheduler
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -114,7 +117,8 @@ class MainActivity : ComponentActivity() {
                     textEmbedder = textEmbedder,
                     mediaSearchStore = mediaSearchStore,
                     cameraRollIndexer = cameraRollIndexer,
-                    thumbnailCache = thumbnailCache
+                    thumbnailCache = thumbnailCache,
+                    smartAlbumIndexScheduler = smartAlbumIndexScheduler
                 )
             }
         }
@@ -150,7 +154,8 @@ fun MainAppScreen(
     textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder,
     mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore,
     cameraRollIndexer: com.edgehybrid.agent.media.CameraRollIndexer,
-    thumbnailCache: com.edgehybrid.agent.media.ThumbnailCache
+    thumbnailCache: com.edgehybrid.agent.media.ThumbnailCache,
+    smartAlbumIndexScheduler: com.edgehybrid.agent.media.SmartAlbumIndexScheduler
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
     val backStack = remember { mutableStateListOf<Int>() }
@@ -313,6 +318,7 @@ fun MainAppScreen(
                     store = mediaSearchStore,
                     indexer = cameraRollIndexer,
                     thumbnails = thumbnailCache,
+                    scheduler = smartAlbumIndexScheduler,
                 )
 
                 TAB_INFO_BOX -> com.edgehybrid.agent.ui.infobox.InfoBoxScreen(

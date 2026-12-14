@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Network Connectivity -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -74,6 +75,20 @@
         <!-- LiteRT-LM GPU/NPU backends load these from the system; absent on some firmware. -->
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
+
+        <!-- WorkManager is constructed on demand by Hilt (EdgeHybridApplication implements
+             Configuration.Provider with HiltWorkerFactory), so suppress the default startup
+             initializer. A {@code @HiltWorker} cannot be instantiated without this override. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <provider
             android:name=".phone.HelperHandoffProvider"

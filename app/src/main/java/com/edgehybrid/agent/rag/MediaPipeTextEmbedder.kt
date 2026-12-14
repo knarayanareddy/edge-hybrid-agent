@@ -29,6 +29,14 @@ class MediaPipeTextEmbedder @Inject constructor(
     private var embedder: UniversalEmbedder? = null
     override val dimension: Int = 768
 
+    /** Whether the underlying model is currently loaded and ready to embed. */
+    val isReady: Boolean get() = embedder != null
+
+    /** Absolute path of the currently loaded model, or null when nothing is loaded. */
+    @Volatile
+    var loadedModelPath: String? = null
+        private set
+
     /**
      * Initializes the MediaPipe UniversalEmbedder with the given model path.
      *
@@ -53,6 +61,7 @@ class MediaPipeTextEmbedder @Inject constructor(
 
         try {
             embedder = UniversalEmbedder.createFromOptions(context, options)
+            loadedModelPath = modelPath
             Log.i(TAG, "Embedding engine initialized at $modelPath")
             true
         } catch (e: Exception) {
@@ -101,5 +110,6 @@ class MediaPipeTextEmbedder @Inject constructor(
     override fun close() {
         embedder?.close()
         embedder = null
+        loadedModelPath = null
     }
 }

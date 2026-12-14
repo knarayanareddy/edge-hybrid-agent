@@ -43,8 +43,10 @@ import com.edgehybrid.agent.media.CameraRollIndexer
 import com.edgehybrid.agent.media.MediaMatch
 import com.edgehybrid.agent.media.MediaRecord
 import com.edgehybrid.agent.media.MediaSearchStore
+import com.edgehybrid.agent.media.SmartAlbumIndexScheduler
 import com.edgehybrid.agent.media.ThumbnailCache
 import com.edgehybrid.agent.rag.MediaPipeTextEmbedder
+import androidx.work.WorkInfo
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -54,11 +56,14 @@ fun MediaSearchScreen(
     store: MediaSearchStore,
     indexer: CameraRollIndexer,
     thumbnails: ThumbnailCache,
+    scheduler: SmartAlbumIndexScheduler,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val progress by indexer.progress.collectAsState()
-    val indexing = !progress.done
+    val workInfo by scheduler.observe().collectAsState(initial = null)
+    val scheduled = workInfo?.state == WorkInfo.State.ENQUEUED || workInfo?.state == WorkInfo.State.RUNNING
+    val indexing = scheduled || !progress.done
     var query by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load EmbeddingGemma 2 (Settings → Models), then index your photos.") }
     var indexedCount by remember { mutableStateOf(0) }
@@ -66,16 +71,30 @@ fun MediaSearchScreen(
 
     LaunchedEffect(Unit) { indexedCount = store.count() }
 
-    // Keep the count and status in sync with the shared indexing run, even after re-entering the tab.
+    // Keep the count and status in sync with the indexing run, including one that outlived this screen.
     LaunchedEffect(progress) {
-        if (!progress.message.isNullOrEmpty() && progress.message != "Idle.") status = progress.message
+        if (progress.message != CameraRollIndexer.IDLE.message) status = progress.message
         indexedCount = store.count()
+    }
+    LaunchedEffect(scheduled) {
+        indexedCount = store.count()
+        if (scheduled) status = "Indexing in the background…"
+    }
+
+    val startIndexing = {
+        val path = embedder.loadedModelPath
+        if (path == null) {
+            status = "Load EmbeddingGemma 2 first (Settings → Models), then index."
+        } else {
+            scheduler.enqueue(path)
+            status = "Indexing queued."
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
-        if (granted.values.any { it }) indexer.start()
+        if (granted.values.any { it }) startIndexing()
         else status = "Photo access denied. Grant it in system settings to index the camera roll."
     }
 
@@ -120,7 +139,7 @@ fun MediaSearchScreen(
             Button(
                 onClick = {
                     if (indexer.hasPermission()) {
-                        indexer.start()
+                        startIndexing()
                     } else {
                         permissionLauncher.launch(
                             arrayOf(
