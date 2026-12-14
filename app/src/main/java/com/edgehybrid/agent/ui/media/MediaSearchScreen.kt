@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,29 +57,26 @@ fun MediaSearchScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val progress by indexer.progress.collectAsState()
+    val indexing = !progress.done
     var query by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load EmbeddingGemma 2 (Settings → Models), then index your photos.") }
     var indexedCount by remember { mutableStateOf(0) }
     var results by remember { mutableStateOf<List<MediaMatch>>(emptyList()) }
-    var indexing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { indexedCount = store.count() }
+
+    // Keep the count and status in sync with the shared indexing run, even after re-entering the tab.
+    LaunchedEffect(progress) {
+        if (!progress.message.isNullOrEmpty() && progress.message != "Idle.") status = progress.message
+        indexedCount = store.count()
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
-        val ok = granted.values.any { it }
-        if (ok) {
-            indexing = true
-            scope.launch {
-                val progress = indexer.index { status = it.message }
-                indexedCount = store.count()
-                status = progress.message
-                indexing = false
-            }
-        } else {
-            status = "Photo access denied. Grant it in system settings to index the camera roll."
-        }
+        if (granted.values.any { it }) indexer.start()
+        else status = "Photo access denied. Grant it in system settings to index the camera roll."
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -121,20 +119,15 @@ fun MediaSearchScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    val perms = arrayOf(
-                        Manifest.permission.READ_MEDIA_IMAGES,
-                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
-                    )
                     if (indexer.hasPermission()) {
-                        indexing = true
-                        scope.launch {
-                            val progress = indexer.index { status = it.message }
-                            indexedCount = store.count()
-                            status = progress.message
-                            indexing = false
-                        }
+                        indexer.start()
                     } else {
-                        permissionLauncher.launch(perms)
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.READ_MEDIA_IMAGES,
+                                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                            )
+                        )
                     }
                 },
                 enabled = !indexing,

@@ -10,8 +10,15 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,6 +53,32 @@ class CameraRollIndexer @Inject constructor(
 
     private fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Application-scoped runner state so indexing survives navigation away from the screen
+     * (the previous UI-scoped coroutine was cancelled when the composable left composition).
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _progress = MutableStateFlow(IDLE)
+    val progress: StateFlow<Progress> = _progress.asStateFlow()
+    @Volatile private var job: Job? = null
+
+    val isIndexing: Boolean get() = job?.isActive == true
+
+    /** Starts a background indexing run, unless one is already active. Returns false if already running. */
+    fun start(maxImages: Int = MAX_IMAGES): Boolean {
+        if (job?.isActive == true) return false
+        _progress.value = IDLE.copy(done = false, message = "Starting…")
+        job = scope.launch {
+            try {
+                index(maxImages) { _progress.value = it }
+            } catch (e: Exception) {
+                Log.w(TAG, "Indexing run failed", e)
+                _progress.value = IDLE.copy(done = true, message = "Indexing stopped: ${e.message}")
+            }
+        }
+        return true
+    }
 
     /**
      * Indexes up to [maxImages] camera-roll photos not already present.
@@ -138,5 +171,7 @@ class CameraRollIndexer @Inject constructor(
         private const val ID_PREFIX = "photo:"
         private const val MAX_IMAGES = 2000
         private val PARTIAL = Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+
+        val IDLE = Progress(0, 0, 0, 0, done = true, message = "Idle.")
     }
 }
