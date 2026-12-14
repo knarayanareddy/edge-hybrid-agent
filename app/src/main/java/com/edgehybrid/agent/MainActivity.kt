@@ -88,6 +88,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore
 
+    @Inject
+    lateinit var cameraRollIndexer: com.edgehybrid.agent.media.CameraRollIndexer
+
+    @Inject
+    lateinit var thumbnailCache: com.edgehybrid.agent.media.ThumbnailCache
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -106,7 +112,9 @@ class MainActivity : ComponentActivity() {
                     localInferenceEngine = localInferenceEngine,
                     deviceCapabilityProbe = deviceCapabilityProbe,
                     textEmbedder = textEmbedder,
-                    mediaSearchStore = mediaSearchStore
+                    mediaSearchStore = mediaSearchStore,
+                    cameraRollIndexer = cameraRollIndexer,
+                    thumbnailCache = thumbnailCache
                 )
             }
         }
@@ -140,7 +148,9 @@ fun MainAppScreen(
     localInferenceEngine: com.edgehybrid.agent.agent.LocalLiteRtEngine,
     deviceCapabilityProbe: com.edgehybrid.agent.agent.DeviceCapabilityProbe,
     textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder,
-    mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore
+    mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore,
+    cameraRollIndexer: com.edgehybrid.agent.media.CameraRollIndexer,
+    thumbnailCache: com.edgehybrid.agent.media.ThumbnailCache
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
     val backStack = remember { mutableStateListOf<Int>() }
@@ -301,6 +311,8 @@ fun MainAppScreen(
                 TAB_MEDIA -> com.edgehybrid.agent.ui.media.MediaSearchScreen(
                     embedder = textEmbedder,
                     store = mediaSearchStore,
+                    indexer = cameraRollIndexer,
+                    thumbnails = thumbnailCache,
                 )
 
                 TAB_INFO_BOX -> com.edgehybrid.agent.ui.infobox.InfoBoxScreen(

@@ -7,50 +7,67 @@ import org.junit.Test
 
 class MediaSearchStoreTest {
 
-    private fun item(id: String, vector: FloatArray) =
-        IndexedMedia(id = id, label = id, bitmap = null, vector = vector)
+    private fun store() = MediaSearchStore(InMemoryVectorBackend())
+
+    private fun record(id: String) = MediaRecord(id, label = id, uri = "content://media/$id", dateAdded = 0L)
 
     @Test
     fun ranksByCosineSimilarity() = runTest {
-        val store = MediaSearchStore()
-        store.add(item("red", floatArrayOf(1f, 0f, 0f)))
-        store.add(item("green", floatArrayOf(0f, 1f, 0f)))
-        store.add(item("alsoRed", floatArrayOf(0.9f, 0.1f, 0f)))
+        val store = store()
+        store.index(record("red"), floatArrayOf(1f, 0f, 0f))
+        store.index(record("green"), floatArrayOf(0f, 1f, 0f))
+        store.index(record("alsoRed"), floatArrayOf(0.9f, 0.1f, 0f))
 
         val results = store.search(floatArrayOf(1f, 0f, 0f))
 
         assertEquals(2, results.size)
-        assertEquals("red", results[0].first.id)
-        assertEquals("alsoRed", results[1].first.id)
+        assertEquals("red", results[0].record.id)
+        assertEquals("alsoRed", results[1].record.id)
     }
 
     @Test
     fun dropsNonPositiveMatches() = runTest {
-        val store = MediaSearchStore()
-        store.add(item("orthogonal", floatArrayOf(0f, 1f, 0f)))
-        store.add(item("opposite", floatArrayOf(-1f, 0f, 0f)))
+        val store = store()
+        store.index(record("orthogonal"), floatArrayOf(0f, 1f, 0f))
+        store.index(record("opposite"), floatArrayOf(-1f, 0f, 0f))
 
-        val results = store.search(floatArrayOf(1f, 0f, 0f))
-
-        assertTrue(results.isEmpty())
+        assertTrue(store.search(floatArrayOf(1f, 0f, 0f)).isEmpty())
     }
 
     @Test
     fun leastRecentlyAddedWinsOnDuplicateId() = runTest {
-        val store = MediaSearchStore()
-        store.add(item("dup", floatArrayOf(0f, 1f, 0f)))
-        store.add(item("dup", floatArrayOf(1f, 0f, 0f)))
+        val store = store()
+        store.index(record("dup"), floatArrayOf(0f, 1f, 0f))
+        store.index(record("dup"), floatArrayOf(1f, 0f, 0f))
 
-        assertEquals(1, store.size())
-        val results = store.search(floatArrayOf(1f, 0f, 0f))
-        assertEquals("dup", results.single().first.id)
+        assertEquals(1, store.count())
+        assertEquals("dup", store.search(floatArrayOf(1f, 0f, 0f)).single().record.id)
+    }
+
+    @Test
+    fun metadataRoundTripsThroughIndex() = runTest {
+        val store = store()
+        val original = MediaRecord("photo:7", label = "IMG_0007.jpg", uri = "content://media/7", dateAdded = 123L)
+        store.index(original, floatArrayOf(1f, 0f, 0f))
+
+        val match = store.search(floatArrayOf(1f, 0f, 0f)).single().record
+
+        assertEquals(original, match)
     }
 
     @Test
     fun clearEmptiesIndex() = runTest {
-        val store = MediaSearchStore()
-        store.add(item("a", floatArrayOf(1f, 0f, 0f)))
+        val store = store()
+        store.index(record("a"), floatArrayOf(1f, 0f, 0f))
         store.clear()
-        assertEquals(0, store.size())
+        assertEquals(0, store.count())
+    }
+
+    @Test
+    fun indexedIdsReflectStoredRecords() = runTest {
+        val store = store()
+        store.index(record("a"), floatArrayOf(1f, 0f, 0f))
+        store.index(record("b"), floatArrayOf(0f, 1f, 0f))
+        assertEquals(setOf("a", "b"), store.indexedIds())
     }
 }

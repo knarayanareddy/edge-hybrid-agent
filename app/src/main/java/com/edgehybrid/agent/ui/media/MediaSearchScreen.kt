@@ -1,5 +1,6 @@
 package com.edgehybrid.agent.ui.media
 
+import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -19,11 +20,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -34,8 +38,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.edgehybrid.agent.media.IndexedMedia
+import com.edgehybrid.agent.media.CameraRollIndexer
+import com.edgehybrid.agent.media.MediaMatch
+import com.edgehybrid.agent.media.MediaRecord
 import com.edgehybrid.agent.media.MediaSearchStore
+import com.edgehybrid.agent.media.ThumbnailCache
 import com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -44,12 +51,35 @@ import java.util.UUID
 fun MediaSearchScreen(
     embedder: MediaPipeTextEmbedder,
     store: MediaSearchStore,
+    indexer: CameraRollIndexer,
+    thumbnails: ThumbnailCache,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Pick photos to index.") }
-    var results by remember { mutableStateOf<List<Pair<IndexedMedia, Float>>>(emptyList()) }
+    var status by remember { mutableStateOf("Load EmbeddingGemma 2 (Settings → Models), then index your photos.") }
+    var indexedCount by remember { mutableStateOf(0) }
+    var results by remember { mutableStateOf<List<MediaMatch>>(emptyList()) }
+    var indexing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { indexedCount = store.count() }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted ->
+        val ok = granted.values.any { it }
+        if (ok) {
+            indexing = true
+            scope.launch {
+                val progress = indexer.index { status = it.message }
+                indexedCount = store.count()
+                status = progress.message
+                indexing = false
+            }
+        } else {
+            status = "Photo access denied. Grant it in system settings to index the camera roll."
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -63,13 +93,17 @@ fun MediaSearchScreen(
                 status = "Could not decode image."
                 return@launch
             }
+            val id = "pick:${UUID.randomUUID()}"
+            val record = MediaRecord(id, uri.lastPathSegment ?: "photo", uri.toString(), System.currentTimeMillis())
             val vector = embedder.embedImage(bitmap)
             if (vector == null) {
                 status = "Image embedding failed. Load EmbeddingGemma 2 first."
                 return@launch
             }
-            store.add(IndexedMedia(UUID.randomUUID().toString(), uri.lastPathSegment ?: "photo", bitmap, vector))
-            status = "Indexed ${store.size()} photo(s)."
+            thumbnails.put(id, bitmap)
+            store.index(record, vector)
+            indexedCount = store.count()
+            status = "Indexed a picked photo. $indexedCount total."
         }
     }
 
@@ -81,25 +115,71 @@ fun MediaSearchScreen(
     ) {
         Text("Instant Media Search", fontSize = 18.sp, fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary)
-        Text("On-device semantic photo search · EmbeddingGemma 2", fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("On-device semantic photo search · EmbeddingGemma 2 · $indexedCount indexed",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { picker.launch("image/*") }, modifier = Modifier.weight(1f)) {
-                Text("Add photo")
-            }
-            Button(onClick = {
-                scope.launch {
-                    val bitmap = demoBitmap()
-                    val vector = embedder.embedImage(bitmap)
-                    if (vector != null) {
-                        store.add(IndexedMedia(UUID.randomUUID().toString(), "demo-red-black", bitmap, vector))
-                        status = "Indexed demo image. ${store.size()} photo(s)."
+            Button(
+                onClick = {
+                    val perms = arrayOf(
+                        Manifest.permission.READ_MEDIA_IMAGES,
+                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                    )
+                    if (indexer.hasPermission()) {
+                        indexing = true
+                        scope.launch {
+                            val progress = indexer.index { status = it.message }
+                            indexedCount = store.count()
+                            status = progress.message
+                            indexing = false
+                        }
                     } else {
-                        status = "Load EmbeddingGemma 2 first."
+                        permissionLauncher.launch(perms)
                     }
-                }
-            }, modifier = Modifier.weight(1f)) { Text("Add demo image") }
+                },
+                enabled = !indexing,
+                modifier = Modifier.weight(1f),
+            ) { Text(if (indexing) "Indexing…" else "Index camera roll") }
+
+            OutlinedButton(
+                onClick = { picker.launch("image/*") },
+                enabled = !indexing,
+                modifier = Modifier.weight(1f),
+            ) { Text("Add photo") }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val bitmap = demoBitmap()
+                        val id = "demo:${UUID.randomUUID()}"
+                        val vector = embedder.embedImage(bitmap)
+                        if (vector == null) {
+                            status = "Load EmbeddingGemma 2 first."
+                        } else {
+                            thumbnails.put(id, bitmap)
+                            store.index(MediaRecord(id, "demo-red-black", "", System.currentTimeMillis()), vector)
+                            indexedCount = store.count()
+                            status = "Indexed a demo image. $indexedCount total."
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text("Add demo image") }
+
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        store.clear()
+                        thumbnails.clear()
+                        results = emptyList()
+                        indexedCount = 0
+                        status = "Index cleared."
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text("Clear index") }
         }
 
         OutlinedTextField(
@@ -124,22 +204,30 @@ fun MediaSearchScreen(
         Text(status, fontSize = 12.sp)
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(results) { (media, score) ->
+            items(results, key = { it.record.id }) { match ->
                 Column {
-                    media.bitmap?.let { bmp ->
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = media.label,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp),
-                            contentScale = ContentScale.Crop,
-                        )
-                    }
-                    Text("${media.label} · ${(score * 100).toInt()}%", fontSize = 12.sp)
+                    ThumbnailFor(thumbnails, match)
+                    Text("${match.record.label} · ${(match.score * 100).toInt()}%", fontSize = 12.sp)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ThumbnailFor(thumbnails: ThumbnailCache, match: MediaMatch) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, match.record.id) {
+        value = thumbnails.load(Uri.parse(match.record.uri), match.record.id)
+    }
+    bitmap?.let {
+        Image(
+            bitmap = it.asImageBitmap(),
+            contentDescription = match.record.label,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp),
+            contentScale = ContentScale.Crop,
+        )
     }
 }
 
