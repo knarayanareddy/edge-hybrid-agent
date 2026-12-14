@@ -1,5 +1,6 @@
 package com.edgehybrid.agent.library
 
+import com.edgehybrid.agent.rag.FakeTextEmbedder
 import com.edgehybrid.agent.rag.OnDeviceVectorStore
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -13,11 +14,13 @@ class LibraryStoreTest {
 
     private lateinit var vectorStore: OnDeviceVectorStore
     private lateinit var libraryStore: LibraryStore
+    private lateinit var textEmbedder: FakeTextEmbedder
 
     @Before
     fun setUp() {
         vectorStore = OnDeviceVectorStore()
-        libraryStore = LibraryStore(null, vectorStore)
+        textEmbedder = FakeTextEmbedder()
+        libraryStore = LibraryStore(null, vectorStore, textEmbedder)
     }
 
     @Test
@@ -80,7 +83,9 @@ class LibraryStoreTest {
                 id = "doc_alpha",
                 name = "quantum_computing.pdf",
                 type = LibraryItemType.DOCUMENT,
-                summary = "Superconducting qubit benchmarks"
+                sizeBytes = 1024,
+                summary = "Superconducting qubit benchmarks",
+                textContent = "Quantum computing uses superconducting qubits for computation."
             )
         )
         libraryStore.addItem(
@@ -88,7 +93,9 @@ class LibraryStoreTest {
                 id = "doc_beta",
                 name = "neural_search.md",
                 type = LibraryItemType.DOCUMENT,
-                summary = "Local vector indexing and retrieval"
+                sizeBytes = 1024,
+                summary = "Local vector indexing and retrieval",
+                textContent = "Vector indexing enables fast local retrieval."
             )
         )
 
@@ -114,10 +121,10 @@ class LibraryStoreTest {
 
         libraryStore.addItem(doc)
 
-        // Verify chunk was indexed in OnDeviceVectorStore
-        val augmenter = com.edgehybrid.agent.rag.RagContextAugmenter(vectorStore)
-        val queryVector = augmenter.createTermVector("Snapdragon", 64)
-        val matches = vectorStore.findTopK(queryVector, k = 1)
+        // Verify chunk was indexed in OnDeviceVectorStore using real embedding
+        val queryVector = textEmbedder.embed("Snapdragon")
+        assertNotNull("Embedding must be generated", queryVector)
+        val matches = vectorStore.findTopK(queryVector!!, k = 1)
         assertFalse("Vector store must have matching chunk", matches.isEmpty())
         assertTrue("Matching chunk must contain Snapdragon", matches.first().first.text.contains("Snapdragon"))
     }

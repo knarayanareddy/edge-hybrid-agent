@@ -2,12 +2,15 @@ package com.edgehybrid.agent.library
 
 import android.content.Context
 import com.edgehybrid.agent.rag.OnDeviceVectorStore
+import com.edgehybrid.agent.rag.TextEmbedder
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -17,15 +20,17 @@ import javax.inject.Singleton
 @Singleton
 class LibraryStore(
     private val baseDir: File?,
-    private val vectorStore: OnDeviceVectorStore?
+    private val vectorStore: OnDeviceVectorStore?,
+    private val textEmbedder: TextEmbedder?
 ) {
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        vectorStore: OnDeviceVectorStore
-    ) : this(context.filesDir, vectorStore)
+        vectorStore: OnDeviceVectorStore,
+        textEmbedder: TextEmbedder
+    ) : this(context.filesDir, vectorStore, textEmbedder)
 
-    constructor(vectorStore: OnDeviceVectorStore? = null) : this(null, vectorStore)
+    constructor(vectorStore: OnDeviceVectorStore? = null) : this(null, vectorStore, null)
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
@@ -61,16 +66,20 @@ class LibraryStore(
         persist()
 
         // Index in local RAG vector store if non-empty text content
-        if (item.textContent.isNotBlank() && vectorStore != null) {
+        if (item.textContent.isNotBlank() && vectorStore != null && textEmbedder != null) {
             val chunks = chunkText(item.textContent)
-            val augmenter = com.edgehybrid.agent.rag.RagContextAugmenter(vectorStore)
             chunks.forEachIndexed { idx, chunk ->
-                val vec = augmenter.createTermVector(chunk, 64)
-                vectorStore.addDocument(
-                    id = "${item.id}_chunk_$idx",
-                    text = chunk,
-                    vector = vec
-                )
+                val embedder = textEmbedder
+                if (embedder != null) {
+                    val vec = embedder.embed(chunk)
+                    if (vec != null) {
+                        vectorStore.addDocument(
+                            id = "${item.id}_chunk_$idx",
+                            text = chunk,
+                            vector = vec
+                        )
+                    }
+                }
             }
         }
     }

@@ -1,10 +1,14 @@
 package com.edgehybrid.agent.di
 
+import android.content.Context
+import com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 import com.edgehybrid.agent.rag.OnDeviceVectorStore
 import com.edgehybrid.agent.rag.RagContextAugmenter
+import com.edgehybrid.agent.rag.TextEmbedder
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
@@ -30,7 +34,14 @@ object PhaseFiveModule {
 
     @Provides
     @Singleton
+    fun provideTextEmbedder(
+        @ApplicationContext context: Context
+    ): TextEmbedder = MediaPipeTextEmbedder(context)
+
+    @Provides
+    @Singleton
     fun provideRagContextAugmenter(
-        vectorStore: OnDeviceVectorStore
-    ): RagContextAugmenter = RagContextAugmenter(vectorStore)
+        vectorStore: OnDeviceVectorStore,
+        textEmbedder: TextEmbedder
+    ): RagContextAugmenter = RagContextAugmenter(vectorStore, textEmbedder)
 }

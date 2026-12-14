@@ -1,8 +1,11 @@
 package com.edgehybrid.agent.agent
 
+import com.edgehybrid.agent.flags.FeatureFlag
+import com.edgehybrid.agent.flags.FeatureFlags
 import com.edgehybrid.agent.learning.LessonsLedgerManager
 import com.edgehybrid.agent.learning.PromptConstraintInjector
 import com.edgehybrid.agent.memory.MemoryRetrieval
+import com.edgehybrid.agent.rag.RagContextAugmenter
 import com.edgehybrid.agent.memory.UserMemoryDao
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,7 +37,9 @@ open class AgentContextProvider @Inject constructor(
     private val lessonsLedgerManager: LessonsLedgerManager,
     private val userMemoryDao: UserMemoryDao,
     private val skillSource: com.edgehybrid.agent.skills.ProcedureSkillSource,
-    private val skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry
+    private val skillRegistry: com.edgehybrid.agent.skills.MultiTieredSkillRegistry,
+    private val ragAugmenter: RagContextAugmenter? = null,
+    private val flags: FeatureFlags = FeatureFlags()
 ) {
 
     /**
@@ -67,6 +72,16 @@ open class AgentContextProvider @Inject constructor(
         val selected = MemoryRetrieval.select(memories, query)
         val memoryBlock = MemoryRetrieval.render(selected)
 
+        // Semantic memory via EmbeddingGemma 2, gated behind rag_memory.
+        val ragBlock = if (flags.isEnabled(FeatureFlag.RAG_MEMORY) && ragAugmenter != null) {
+            runCatching { ragAugmenter!!.augmentPromptWithContext(query) }
+                .getOrDefault(query)
+                .takeIf { it != query }
+                .orEmpty()
+        } else {
+            ""
+        }
+
         return buildString {
             append(withLessons)
             if (skillsBlock.isNotBlank()) {
@@ -76,6 +91,10 @@ open class AgentContextProvider @Inject constructor(
             if (memoryBlock.isNotBlank()) {
                 appendLine()
                 append(memoryBlock)
+            }
+            if (ragBlock.isNotBlank()) {
+                appendLine()
+                append(ragBlock)
             }
         }.trimEnd()
     }

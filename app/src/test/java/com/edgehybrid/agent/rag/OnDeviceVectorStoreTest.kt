@@ -2,6 +2,7 @@ package com.edgehybrid.agent.rag
 
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -9,12 +10,14 @@ import org.junit.Test
 class OnDeviceVectorStoreTest {
 
     private lateinit var store: OnDeviceVectorStore
+    private lateinit var textEmbedder: FakeTextEmbedder
     private lateinit var augmenter: RagContextAugmenter
 
     @Before
     fun setUp() {
         store = OnDeviceVectorStore()
-        augmenter = RagContextAugmenter(store)
+        textEmbedder = FakeTextEmbedder()
+        augmenter = RagContextAugmenter(store, textEmbedder)
     }
 
     @Test
@@ -52,11 +55,12 @@ class OnDeviceVectorStoreTest {
 
     @Test
     fun testRagContextAugmenter() = runTest {
-        val vector = augmenter.createTermVector("Kotlin coroutines and Room database", 64)
-        store.addDocument("chunk1", "Room database handles local SQLite storage in Android.", vector)
+        val vector = textEmbedder.embed("Kotlin coroutines and Room database")
+        assertNotNull("Embedding must be generated", vector)
+        store.addDocument("chunk1", "Room database handles local SQLite storage in Android.", vector!!)
 
         val prompt = "How do I query notes using Room?"
-        val augmented = augmenter.augmentPromptWithContext(prompt, 64)
+        val augmented = augmenter.augmentPromptWithContext(prompt)
 
         assertTrue(augmented.contains("RELEVANT ON-DEVICE CONTEXT"))
         assertTrue(augmented.contains("Room database handles local SQLite"))
