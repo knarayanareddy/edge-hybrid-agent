@@ -116,7 +116,8 @@ fun ChatRoute(
     onOpenLibrary: () -> Unit = {},
     onOpenMemory: () -> Unit = {},
     onOpenInfoBox: () -> Unit = {},
-    onOpenMedia: () -> Unit = {}
+    onOpenMedia: () -> Unit = {},
+    onOpenGalleryLab: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ChatScreen(
@@ -137,7 +138,8 @@ fun ChatRoute(
         onOpenLibrary = onOpenLibrary,
         onOpenMemory = onOpenMemory,
         onOpenInfoBox = onOpenInfoBox,
-        onOpenMedia = onOpenMedia
+        onOpenMedia = onOpenMedia,
+        onOpenGalleryLab = onOpenGalleryLab
     )
 }
 
@@ -161,7 +163,8 @@ fun ChatScreen(
     onOpenLibrary: () -> Unit = {},
     onOpenMemory: () -> Unit = {},
     onOpenInfoBox: () -> Unit = {},
-    onOpenMedia: () -> Unit = {}
+    onOpenMedia: () -> Unit = {},
+    onOpenGalleryLab: () -> Unit = {}
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -523,6 +526,23 @@ fun ChatScreen(
                             Icon(Icons.Default.Collections, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Instant Media Search", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        onClick = { onToggleDrawer(false); onOpenGalleryLab() },
+                        shape = RoundedCornerShape(100.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Gallery Lab", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))

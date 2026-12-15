@@ -208,6 +208,9 @@ dependencies {
     implementation(libs.litert.gpu)
     // Gallery's embedding engine: MediaPipe UniversalEmbedder (EmbeddingGemma 2).
     implementation(libs.mediapipe.tasks.retrieval)
+    // Gallery-parity tasks: DecisionMaker (EmbeddingGemma 2) + AudioTranscriber (Parakeet).
+    implementation(libs.mediapipe.tasks.decision)
+    implementation(libs.mediapipe.tasks.audio)
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.android)

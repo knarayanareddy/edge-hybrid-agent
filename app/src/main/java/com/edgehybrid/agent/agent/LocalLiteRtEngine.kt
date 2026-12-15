@@ -217,6 +217,44 @@ class LocalLiteRtEngine @Inject constructor(
         }
     }
 
+    /**
+     * One-shot multimodal ask: [systemPrompt] + [bitmap] + [text] against the loaded local model.
+     *
+     * Used by the XR Language Teacher slice. Image goes first, text after, matching Gallery's
+     * `LlmChatModelHelper` attachment order. Requires a vision-capable model (e.g. Gemma 4 E2B);
+     * text-only models will fail in the native engine and surface as an exception. Returns the
+     * full reply text (no streaming: callers here are single-turn).
+     */
+    suspend fun askWithImage(systemPrompt: String, text: String, bitmap: android.graphics.Bitmap): String =
+        withContext(Dispatchers.Default) {
+            val engine = activeEngine
+                ?: throw IllegalStateException(
+                    "No local model loaded. Load a vision model in Settings → Models first."
+                )
+            val config = ConversationConfig(
+                systemInstruction = Contents.of(systemPrompt.take(LOCAL_SYSTEM_PROMPT_CHARS * 4)),
+                samplerConfig = SamplerConfig(DEFAULT_TOP_K, DEFAULT_TOP_P, DEFAULT_TEMPERATURE, 0),
+                automaticToolCalling = false,
+            )
+            val conversation = engine.createConversation(config)
+            try {
+                val contents = Contents.of(
+                    listOf(
+                        Content.ImageBytes(TgaEncoder.encode(bitmap)),
+                        Content.Text(text),
+                    )
+                )
+                val reply = StringBuilder()
+                conversation.sendMessageAsync(Message.user(contents)).collect { message ->
+                    reply.append(message.streamText())
+                }
+                reply.toString()
+            } finally {
+                conversation.cancelProcess()
+                conversation.close()
+            }
+        }
+
     fun unload() {
         activeEngine?.close()
         activeEngine = null

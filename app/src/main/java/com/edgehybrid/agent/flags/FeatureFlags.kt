@@ -71,6 +71,30 @@ enum class FeatureFlag(
         label = "Domain packs",
         description = "Skill/tool/eval bundles installed as packs, not core code.",
         phase = "P9",
+    ),
+    DECISION_LAB(
+        prefKey = "decision_lab",
+        label = "Decision Lab",
+        description = "Gallery Decision API: calibrated yes/no, choice and score answers on-device.",
+        phase = "Gallery parity",
+    ),
+    AUDIO_SCRIBE(
+        prefKey = "audio_scribe",
+        label = "Audio Scribe",
+        description = "Gallery Ask Audio: on-device Parakeet transcription via MediaPipe AudioTranscriber.",
+        phase = "Gallery parity",
+    ),
+    VIDEO_MOMENT_FINDER(
+        prefKey = "video_moment_finder",
+        label = "Video Moment Finder",
+        description = "Semantic search over indexed video frames (EmbeddingGemma 2 shared space).",
+        phase = "Gallery parity",
+    ),
+    XR_LANGUAGE_TEACHER(
+        prefKey = "xr_language_teacher",
+        label = "XR Language Teacher",
+        description = "Photo-grounded language lesson replies from the local multimodal model.",
+        phase = "Gallery parity",
     );
 
     companion object {

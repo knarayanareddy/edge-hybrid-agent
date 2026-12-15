@@ -97,6 +97,15 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var smartAlbumIndexScheduler: com.edgehybrid.agent.media.SmartAlbumIndexScheduler
 
+    @Inject
+    lateinit var decisionRunner: com.edgehybrid.agent.decisionlab.MediaPipeDecisionRunner
+
+    @Inject
+    lateinit var audioScribeTranscriber: com.edgehybrid.agent.audioscribe.AudioScribeTranscriber
+
+    @Inject
+    lateinit var videoFrameIndexer: com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -118,7 +127,10 @@ class MainActivity : ComponentActivity() {
                     mediaSearchStore = mediaSearchStore,
                     cameraRollIndexer = cameraRollIndexer,
                     thumbnailCache = thumbnailCache,
-                    smartAlbumIndexScheduler = smartAlbumIndexScheduler
+                    smartAlbumIndexScheduler = smartAlbumIndexScheduler,
+                    decisionRunner = decisionRunner,
+                    audioScribeTranscriber = audioScribeTranscriber,
+                    videoFrameIndexer = videoFrameIndexer
                 )
             }
         }
@@ -136,6 +148,7 @@ private const val TAB_LIBRARY   = 6
 private const val TAB_MEMORY    = 7
 private const val TAB_INFO_BOX  = 8
 private const val TAB_MEDIA     = 9
+private const val TAB_GALLERY_LAB = 10
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -155,7 +168,10 @@ fun MainAppScreen(
     mediaSearchStore: com.edgehybrid.agent.media.MediaSearchStore,
     cameraRollIndexer: com.edgehybrid.agent.media.CameraRollIndexer,
     thumbnailCache: com.edgehybrid.agent.media.ThumbnailCache,
-    smartAlbumIndexScheduler: com.edgehybrid.agent.media.SmartAlbumIndexScheduler
+    smartAlbumIndexScheduler: com.edgehybrid.agent.media.SmartAlbumIndexScheduler,
+    decisionRunner: com.edgehybrid.agent.decisionlab.MediaPipeDecisionRunner,
+    audioScribeTranscriber: com.edgehybrid.agent.audioscribe.AudioScribeTranscriber,
+    videoFrameIndexer: com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
     val backStack = remember { mutableStateListOf<Int>() }
@@ -203,6 +219,7 @@ fun MainAppScreen(
         TAB_MEMORY    -> "Memory & Personalization"
         TAB_INFO_BOX  -> "Info Box"
         TAB_MEDIA     -> "Media Search"
+        TAB_GALLERY_LAB -> "Gallery Lab"
         else          -> "Chat"
     }
 
@@ -270,7 +287,8 @@ fun MainAppScreen(
                     onOpenLibrary = { navigateTo(TAB_LIBRARY) },
                     onOpenMemory = { navigateTo(TAB_MEMORY) },
                     onOpenInfoBox = { navigateTo(TAB_INFO_BOX) },
-                    onOpenMedia = { navigateTo(TAB_MEDIA) }
+                    onOpenMedia = { navigateTo(TAB_MEDIA) },
+                    onOpenGalleryLab = { navigateTo(TAB_GALLERY_LAB) }
                 )
 
                 TAB_SKILLS -> SkillsScreen(
@@ -319,6 +337,14 @@ fun MainAppScreen(
                     indexer = cameraRollIndexer,
                     thumbnails = thumbnailCache,
                     scheduler = smartAlbumIndexScheduler,
+                )
+
+                TAB_GALLERY_LAB -> com.edgehybrid.agent.ui.gallerylab.GalleryLabScreen(
+                    decisionRunner = decisionRunner,
+                    audioTranscriber = audioScribeTranscriber,
+                    videoIndexer = videoFrameIndexer,
+                    embedder = textEmbedder,
+                    localEngine = localInferenceEngine,
                 )
 
                 TAB_INFO_BOX -> com.edgehybrid.agent.ui.infobox.InfoBoxScreen(

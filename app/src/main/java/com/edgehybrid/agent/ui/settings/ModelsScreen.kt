@@ -186,9 +186,13 @@ fun ModelsScreen(
             onClick = {
                 scope.launch {
                     embedStatus = "Loading embedding model…"
-                    val ok = textEmbedder?.initialize(
-                        "/data/local/tmp/embeddinggemma-2-sm8550.litertlm"
-                    ) ?: false
+                    // Generic file first (matches Gallery's allowlist); SM8550 build as fallback.
+                    val modelPath = listOf(
+                        "/data/local/tmp/embeddinggemma-2-740m.litertlm",
+                        "/data/local/tmp/embeddinggemma-2-sm8550.litertlm",
+                    ).firstOrNull { java.io.File(it).exists() }
+                        ?: "/data/local/tmp/embeddinggemma-2-740m.litertlm"
+                    val ok = textEmbedder?.initialize(modelPath) ?: false
                     embedStatus = if (ok) {
                         val sample = textEmbedder?.embed("test")?.size
                         "Embedding model ready · dimension=$sample"
@@ -199,7 +203,7 @@ fun ModelsScreen(
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = textEmbedder != null,
-        ) { Text("Load EmbeddingGemma 2 (SM8550)") }
+        ) { Text("Load EmbeddingGemma 2") }
 
         Text(embedStatus, fontSize = 12.sp)
         Text(

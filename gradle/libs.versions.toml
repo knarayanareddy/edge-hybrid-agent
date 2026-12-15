@@ -28,6 +28,8 @@ androidx-room-testing = "2.8.5"
 litertlm = "0.20.1"
 litert = "2.4.1"
 mediapipeTasks = "1.2.0"
+# Gallery pins Decision at 1.2.3 while audio/vision/retrieval stay on 1.2.0.
+mediapipeTasksDecision = "1.2.3"
 work = "2.12.0"
 androidx-hilt-work = "1.4.0"
 
@@ -80,6 +82,8 @@ litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", ve
 litert-core = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
 mediapipe-tasks-retrieval = { module = "com.google.mediapipe:tasks-retrieval", version.ref = "mediapipeTasks" }
+mediapipe-tasks-decision = { module = "com.google.mediapipe:tasks-decision", version.ref = "mediapipeTasksDecision" }
+mediapipe-tasks-audio = { module = "com.google.mediapipe:tasks-audio", version.ref = "mediapipeTasks" }
 
 # Background indexing (WorkManager + Hilt worker injection)
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

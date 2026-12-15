@@ -80,7 +80,10 @@ class FeatureFlagsTest {
     @Test
     fun `each flag declares its owning roadmap phase`() {
         FeatureFlag.entries.forEach { flag ->
-            assertTrue("${flag.prefKey} needs a phase", flag.phase.matches(Regex("P\\d+")))
+            assertTrue(
+                "${flag.prefKey} needs a phase",
+                flag.phase.matches(Regex("P\\d+")) || flag.phase == "Gallery parity",
+            )
             assertTrue("${flag.prefKey} needs a label", flag.label.isNotBlank())
             assertTrue("${flag.prefKey} needs a description", flag.description.isNotBlank())
         }
