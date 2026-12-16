@@ -47,6 +47,7 @@ fun GalleryLabScreen(
     videoIndexer: VideoFrameIndexer,
     embedder: MediaPipeTextEmbedder,
     localEngine: LocalLiteRtEngine,
+    selectedModelPath: String? = null,
 ) {
     val appContext = LocalContext.current.applicationContext
     val flags = remember(appContext) { FeatureFlags(SharedPreferencesFlagStore(appContext)) }
@@ -98,7 +99,10 @@ fun GalleryLabScreen(
         }
 
         GalleryLabDestination.DECISION_LAB -> DecisionLabScreen(runner = decisionRunner)
-        GalleryLabDestination.AUDIO_SCRIBE -> AudioScribeScreen(transcriber = audioTranscriber)
+        GalleryLabDestination.AUDIO_SCRIBE -> AudioScribeScreen(
+            transcriber = audioTranscriber,
+            selectedModelPath = selectedModelPath,
+        )
         GalleryLabDestination.VIDEO_MOMENT_FINDER -> VideoMomentFinderScreen(
             embedder = embedder,
             indexer = videoIndexer,

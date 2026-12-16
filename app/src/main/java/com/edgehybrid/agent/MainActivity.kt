@@ -149,6 +149,7 @@ private const val TAB_MEMORY    = 7
 private const val TAB_INFO_BOX  = 8
 private const val TAB_MEDIA     = 9
 private const val TAB_GALLERY_LAB = 10
+private const val TAB_LOCAL_FEATURES = 11
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -174,6 +175,13 @@ fun MainAppScreen(
     videoFrameIndexer: com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val modelStore = remember(appCtx) {
+        com.edgehybrid.agent.flags.ModelSelectionStore(
+            com.edgehybrid.agent.flags.SharedPreferencesFlagStore(appCtx)
+        )
+    }
+    val selectedLocalModel = modelStore.asrModelPath
     val backStack = remember { mutableStateListOf<Int>() }
     val forwardStack = remember { mutableStateListOf<Int>() }
 
@@ -220,12 +228,13 @@ fun MainAppScreen(
         TAB_INFO_BOX  -> "Info Box"
         TAB_MEDIA     -> "Media Search"
         TAB_GALLERY_LAB -> "Gallery Lab"
+        TAB_LOCAL_FEATURES -> "Local Features"
         else          -> "Chat"
     }
 
     Scaffold(
         topBar = {
-            if (selectedTab in 0..4) {
+            if (selectedTab in 0..11) {
                 AuraHeader(
                     title = if (selectedTab == TAB_CHAT) {
                         chatState.sessions.firstOrNull { it.id == chatState.currentSessionId }
@@ -264,7 +273,7 @@ fun MainAppScreen(
             }
         },
         bottomBar = {
-            if (selectedTab in 0..4 && !WindowInsets.isImeVisible) {
+            if (selectedTab in 0..11 && !WindowInsets.isImeVisible) {
                 AuraBottomNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = ::navigateTo
@@ -345,7 +354,10 @@ fun MainAppScreen(
                     videoIndexer = videoFrameIndexer,
                     embedder = textEmbedder,
                     localEngine = localInferenceEngine,
+                    selectedModelPath = selectedLocalModel,
                 )
+
+                TAB_LOCAL_FEATURES -> com.edgehybrid.agent.ui.settings.FeaturesAndModelsScreen()
 
                 TAB_INFO_BOX -> com.edgehybrid.agent.ui.infobox.InfoBoxScreen(
                     infoBoxStore = infoBoxStore,

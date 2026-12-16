@@ -12,11 +12,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edgehybrid.agent.agent.LocalModelCatalog
 import com.edgehybrid.agent.audioscribe.AudioScribeTranscriber
 import com.edgehybrid.agent.audioscribe.PcmMicRecorder
 import com.edgehybrid.agent.audioscribe.TranscriptAccumulator
@@ -34,27 +41,43 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Audio Scribe thin slice (Gallery parity): on-device Parakeet transcription via MediaPipe's
- * AudioTranscriber task — the same engine behind Gallery's "Ask Audio" / hold-to-dictate.
- * Interim + final segments stream into the transcript. The existing cloud Groq Whisper path
- * used by meeting transcription is untouched.
+ * Audio Scribe thin slice (Gallery parity): on-device Parakeet ASR (MediaPipe AudioTranscriber).
+ * Model selection is a dropdown over [LocalModelCatalog] — the same shared catalog the
+ * "Local models & features" screen uses, so a model chosen there carries over here.
+ * Interim + final segments stream into the transcript. The cloud Groq Whisper path is untouched.
  */
-// MissingPermission: startRecording() re-checks RECORD_AUDIO at runtime and the collect
-// runs inside a try/catch that surfaces SecurityException as a status message; lint cannot
-// follow the check across the launcher callback, hence the targeted suppression.
 @SuppressLint("MissingPermission")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AudioScribeScreen(transcriber: AudioScribeTranscriber) {
+fun AudioScribeScreen(
+    transcriber: AudioScribeTranscriber,
+    selectedModelPath: String? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val accumulator = remember { TranscriptAccumulator() }
+    val options = LocalModelCatalog.discover(context)
 
-    var modelPath by remember { mutableStateOf(AudioScribeTranscriber.DEFAULT_MODEL_PATH) }
-    var status by remember { mutableStateOf("Load the Parakeet .litertlm model to begin.") }
+    var modelPath by remember { mutableStateOf(selectedModelPath ?: AudioScribeTranscriber.DEFAULT_MODEL_PATH) }
+    var expanded by remember { mutableStateOf(false) }
+    var status by remember {
+        mutableStateOf(
+            if (selectedModelPath != null) "Model selected. Load it to begin."
+            else "Load the Parakeet .litertlm model to begin."
+        )
+    }
     var transcript by remember { mutableStateOf("") }
     var recording by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var recordJob by remember { mutableStateOf<Job?>(null) }
+
+    // If the shared screen changes the selected model, adopt it here.
+    LaunchedEffect(selectedModelPath) {
+        if (selectedModelPath != null && selectedModelPath != modelPath) {
+            modelPath = selectedModelPath
+            status = "Model changed to ${selectedModelPath.substringAfterLast('/')}. Load it to begin."
+        }
+    }
 
     fun stopRecording() {
         recordJob?.cancel()
@@ -68,7 +91,6 @@ fun AudioScribeScreen(transcriber: AudioScribeTranscriber) {
     }
 
     fun startRecording() {
-        // Guarded here (not only at call sites) so recording can never start unpermitted.
         if (!PcmMicRecorder.hasRecordPermission(context)) {
             status = "Microphone permission needed. Tap Record to grant it."
             return
@@ -112,24 +134,57 @@ fun AudioScribeScreen(transcriber: AudioScribeTranscriber) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        OutlinedTextField(
-            value = modelPath,
-            onValueChange = { modelPath = it },
-            label = { Text("Parakeet model path (.litertlm)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded },
+        ) {
+            OutlinedTextField(
+                value = modelPath.substringAfterLast('/'),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Model on device") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (option.present) {
+                                    "${option.label} · ${option.sizeMb} MB"
+                                } else {
+                                    "${option.label} (not downloaded)"
+                                }
+                            )
+                        },
+                        enabled = option.present,
+                        onClick = {
+                            modelPath = option.path
+                            expanded = false
+                            status = "Selected ${option.label}. Load it to begin."
+                        },
+                    )
+                }
+            }
+        }
+
         Button(
             onClick = {
                 scope.launch {
                     busy = true
-                    status = "Loading Parakeet…"
+                    status = "Loading ASR model…"
                     val ok = runCatching { transcriber.load(modelPath.trim()) }
                         .getOrDefault(false)
                     status = if (ok) {
                         "Model ready. Tap Record and speak."
                     } else {
-                        "Load failed. Check the model path (Logcat tag AudioScribeTranscriber)."
+                        "Load failed. Check Logcat tag AudioScribeTranscriber."
                     }
                     busy = false
                 }

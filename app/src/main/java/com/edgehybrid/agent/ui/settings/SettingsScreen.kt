@@ -402,6 +402,20 @@ fun SettingsScreen(
                 ) { Text("Manage models and device capability") }
             }
 
+            item {
+                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                 Text(
+                     text = "Gallery Features & Models",
+                     fontSize = 16.sp,
+                     fontWeight = FontWeight.Bold,
+                     color = MaterialTheme.colorScheme.primary,
+                 )
+                 TextButton(
+                     onClick = { showModels = true },
+                     enabled = localInferenceEngine != null && deviceCapabilityProbe != null,
+                 ) { Text("Open Features & Models screen") }
+             }
+
             // ── Legal ──────────────────────────────────────────────────────
             item {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
