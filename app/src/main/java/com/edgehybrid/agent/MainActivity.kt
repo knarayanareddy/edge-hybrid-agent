@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var videoFrameIndexer: com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer
 
+    @Inject
+    lateinit var localTtsEngine: com.edgehybrid.agent.tts.LocalTtsEngine
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -130,7 +133,8 @@ class MainActivity : ComponentActivity() {
                     smartAlbumIndexScheduler = smartAlbumIndexScheduler,
                     decisionRunner = decisionRunner,
                     audioScribeTranscriber = audioScribeTranscriber,
-                    videoFrameIndexer = videoFrameIndexer
+                    videoFrameIndexer = videoFrameIndexer,
+                    localTtsEngine = localTtsEngine
                 )
             }
         }
@@ -172,7 +176,8 @@ fun MainAppScreen(
     smartAlbumIndexScheduler: com.edgehybrid.agent.media.SmartAlbumIndexScheduler,
     decisionRunner: com.edgehybrid.agent.decisionlab.MediaPipeDecisionRunner,
     audioScribeTranscriber: com.edgehybrid.agent.audioscribe.AudioScribeTranscriber,
-    videoFrameIndexer: com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer
+    videoFrameIndexer: com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer,
+    localTtsEngine: com.edgehybrid.agent.tts.LocalTtsEngine
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_CHAT) }
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -355,6 +360,8 @@ fun MainAppScreen(
                     embedder = textEmbedder,
                     localEngine = localInferenceEngine,
                     selectedModelPath = selectedLocalModel,
+                    ttsEngine = localTtsEngine,
+                    selectedTtsModelPath = modelStore.ttsModelPath,
                 )
 
                 TAB_LOCAL_FEATURES -> com.edgehybrid.agent.ui.settings.FeaturesAndModelsScreen()

@@ -103,6 +103,16 @@ fun FeaturesAndModelsScreen() {
             },
         )
 
+        ModelDropdown(
+            label = "TTS model (Local TTS)",
+            options = options.filter { it.isTts },
+            currentPath = modelStore.ttsModelPath,
+            onSelect = { path ->
+                modelStore.ttsModelPath = path
+                status = "TTS model: ${path.substringAfterLast('/')}"
+            },
+        )
+
         Text(status, fontSize = 12.sp)
 
         HorizontalDivider()
@@ -212,5 +222,11 @@ private val LocalModelOption.isAsr: Boolean
 private val LocalModelOption.isEmbedding: Boolean
     get() = path.contains("embedding", ignoreCase = true)
 
+private val LocalModelOption.isTts: Boolean
+    get() = path.contains("kokoro", ignoreCase = true) ||
+        path.contains("pocket_tts", ignoreCase = true) ||
+        path.contains("phonon", ignoreCase = true) ||
+        path.contains("tts", ignoreCase = true)
+
 private val LocalModelOption.isLlm: Boolean
-    get() = !isAsr && !isEmbedding
+    get() = !isAsr && !isEmbedding && !isTts

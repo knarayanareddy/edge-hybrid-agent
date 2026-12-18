@@ -18,9 +18,14 @@ class ModelSelectionStore(private val store: FlagStore) {
         get() = store.getString(KEY_EMBEDDING, "").takeIf { it.isNotBlank() }
         set(value) = store.putString(KEY_EMBEDDING, value ?: "")
 
+    var ttsModelPath: String?
+        get() = store.getString(KEY_TTS, "").takeIf { it.isNotBlank() }
+        set(value) = store.putString(KEY_TTS, value ?: "")
+
     companion object {
         private const val KEY_LLM = "selected_llm_model_path"
         private const val KEY_ASR = "selected_asr_model_path"
         private const val KEY_EMBEDDING = "selected_embedding_model_path"
+        private const val KEY_TTS = "selected_tts_model_path"
     }
 }

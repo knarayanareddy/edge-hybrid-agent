@@ -26,6 +26,10 @@ object LocalModelCatalog {
         Candidate("qwen3-std.litertlm", "/data/local/tmp/qwen3-std.litertlm", "Qwen3 0.6B (test model)", 585),
         Candidate("qwen3-0.6b.litertlm", "/data/local/tmp/qwen3-0.6b.litertlm", "Qwen3 0.6B dynamic (GPU-only)", 328),
         Candidate("mobile_actions_q8_ekv1024.litertlm", "/data/local/tmp/mobile_actions_q8_ekv1024.litertlm", "FunctionGemma 270M", 276),
+        // Gallery-parity on-device neural TTS models (MediaPipe TextToSpeech).
+        Candidate("kokoro_int8_gpu_fp16.litertlm", "/data/local/tmp/kokoro_int8_gpu_fp16.litertlm", "Kokoro 82M TTS", 90),
+        Candidate("pocket_tts_int8.litertlm", "/data/local/tmp/pocket_tts_int8.litertlm", "PocketTTS 100M", 110),
+        Candidate("phonon_int8.litertlm", "/data/local/tmp/phonon_int8.litertlm", "Phonon 31M TTS", 35),
     )
 
     fun discover(context: Context): List<LocalModelOption> {

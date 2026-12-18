@@ -30,11 +30,12 @@ import com.edgehybrid.agent.flags.SharedPreferencesFlagStore
 import com.edgehybrid.agent.rag.MediaPipeTextEmbedder
 import com.edgehybrid.agent.ui.audioscribe.AudioScribeScreen
 import com.edgehybrid.agent.ui.decisionlab.DecisionLabScreen
+import com.edgehybrid.agent.ui.tts.TtsScreen
 import com.edgehybrid.agent.ui.videomomentfinder.VideoMomentFinderScreen
 import com.edgehybrid.agent.ui.xrlanguage.XrLanguageTeacherScreen
 import com.edgehybrid.agent.videomomentfinder.VideoFrameIndexer
 
-private enum class GalleryLabDestination { HUB, DECISION_LAB, AUDIO_SCRIBE, VIDEO_MOMENT_FINDER, XR_LANGUAGE_TEACHER }
+private enum class GalleryLabDestination { HUB, DECISION_LAB, AUDIO_SCRIBE, LOCAL_TTS, VIDEO_MOMENT_FINDER, XR_LANGUAGE_TEACHER }
 
 /**
  * Gallery Lab hub: the four Gallery-parity thin slices behind their feature flags
@@ -48,6 +49,8 @@ fun GalleryLabScreen(
     embedder: MediaPipeTextEmbedder,
     localEngine: LocalLiteRtEngine,
     selectedModelPath: String? = null,
+    ttsEngine: com.edgehybrid.agent.tts.LocalTtsEngine,
+    selectedTtsModelPath: String? = null,
 ) {
     val appContext = LocalContext.current.applicationContext
     val flags = remember(appContext) { FeatureFlags(SharedPreferencesFlagStore(appContext)) }
@@ -84,6 +87,12 @@ fun GalleryLabScreen(
                     onClick = { destination = GalleryLabDestination.AUDIO_SCRIBE },
                 )
                 LabEntryCard(
+                    title = "Local TTS",
+                    subtitle = "On-device neural speech (MediaPipe: Kokoro / PocketTTS / Phonon).",
+                    enabled = flags.isEnabled(FeatureFlag.LOCAL_TTS),
+                    onClick = { destination = GalleryLabDestination.LOCAL_TTS },
+                )
+                LabEntryCard(
                     title = "Video Moment Finder",
                     subtitle = "Find moments in a video by describing them (frames + EmbeddingGemma 2).",
                     enabled = flags.isEnabled(FeatureFlag.VIDEO_MOMENT_FINDER),
@@ -102,6 +111,10 @@ fun GalleryLabScreen(
         GalleryLabDestination.AUDIO_SCRIBE -> AudioScribeScreen(
             transcriber = audioTranscriber,
             selectedModelPath = selectedModelPath,
+        )
+        GalleryLabDestination.LOCAL_TTS -> TtsScreen(
+            engine = ttsEngine,
+            selectedModelPath = selectedTtsModelPath,
         )
         GalleryLabDestination.VIDEO_MOMENT_FINDER -> VideoMomentFinderScreen(
             embedder = embedder,

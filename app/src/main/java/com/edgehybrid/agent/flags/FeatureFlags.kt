@@ -84,6 +84,12 @@ enum class FeatureFlag(
         description = "Gallery Ask Audio: on-device Parakeet transcription via MediaPipe AudioTranscriber.",
         phase = "Gallery parity",
     ),
+    LOCAL_TTS(
+        prefKey = "local_tts",
+        label = "Local TTS",
+        description = "Gallery on-device neural TTS: MediaPipe TextToSpeech (Kokoro / PocketTTS / Phonon).",
+        phase = "Gallery parity",
+    ),
     VIDEO_MOMENT_FINDER(
         prefKey = "video_moment_finder",
         label = "Video Moment Finder",
