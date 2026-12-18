@@ -2,6 +2,7 @@ package com.edgehybrid.agent.ui.chats
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,11 @@ fun ChatsLandingView(
     onStartNewChat: () -> Unit,
     onLaunchCamera: () -> Unit,
     onSendPrompt: (String) -> Unit = {},
+    inferenceMode: com.edgehybrid.agent.flags.InferenceMode =
+        com.edgehybrid.agent.flags.InferenceMode.CLOUD,
+    cloudModel: String = "",
+    localModel: String? = null,
+    onModeChange: (com.edgehybrid.agent.flags.InferenceMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val suggestions = listOf(
@@ -139,18 +145,12 @@ fun ChatsLandingView(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(100.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Text(
-                        text = "OpenRouter Free • Gemini 3.5 Fallback",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
+                InferenceModeSwitch(
+                    mode = inferenceMode,
+                    cloudModel = cloudModel,
+                    localModel = localModel,
+                    onModeChange = onModeChange,
+                )
             }
         }
 
@@ -261,5 +261,69 @@ fun ChatsLandingView(
                 }
             }
         }
+    }
+}
+
+/**
+ * Prominent, real inference-mode switch. Replaces the old hardcoded "OpenRouter Free"
+ * badge. Shows the provider/model currently in effect so switching is unambiguous.
+ */
+@Composable
+private fun InferenceModeSwitch(
+    mode: com.edgehybrid.agent.flags.InferenceMode,
+    cloudModel: String,
+    localModel: String?,
+    onModeChange: (com.edgehybrid.agent.flags.InferenceMode) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(100.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            com.edgehybrid.agent.flags.InferenceMode.entries.forEach { option ->
+                val selected = mode == option
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                        .clickable { onModeChange(option) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = option.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        val active = when (mode) {
+            com.edgehybrid.agent.flags.InferenceMode.CLOUD ->
+                "Cloud · ${cloudModel.ifBlank { "not configured" }}"
+            com.edgehybrid.agent.flags.InferenceMode.ON_DEVICE ->
+                "On-device · ${localModel ?: "no model loaded"}"
+            com.edgehybrid.agent.flags.InferenceMode.AUTO ->
+                "Auto · ${if (localModel != null) localModel else cloudModel.ifBlank { "cloud" }}"
+        }
+        Text(
+            text = active,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }

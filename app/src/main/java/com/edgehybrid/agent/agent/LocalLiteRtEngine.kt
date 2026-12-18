@@ -261,6 +261,12 @@ class LocalLiteRtEngine @Inject constructor(
         activeModelPath = null
     }
 
+    /** True when a local model is loaded and ready for inference. */
+    val isReady: Boolean get() = activeEngine != null
+
+    /** Path of the currently loaded local model, if any. */
+    val loadedModelPath: String? get() = activeModelPath
+
     fun isLoaded(modelPath: String): Boolean = activeModelPath == modelPath && activeEngine != null
 
     private companion object {

@@ -25,7 +25,11 @@ data class ChatUiState(
     val currentSessionId: String = "default_chat_session",
     val sessions: List<com.edgehybrid.agent.data.local.ChatSessionEntity> = emptyList(),
     val isSessionDrawerOpen: Boolean = false,
-    val pendingConfirmation: PendingConfirmation? = null
+    val pendingConfirmation: PendingConfirmation? = null,
+    val inferenceMode: com.edgehybrid.agent.flags.InferenceMode =
+        com.edgehybrid.agent.flags.InferenceMode.CLOUD,
+    val cloudModel: String = "",
+    val localModel: String? = null
 )
 
 /**
@@ -82,7 +86,9 @@ class ChatViewModel @Inject constructor(
     private val groqWhisperService: com.edgehybrid.agent.data.remote.GroqWhisperService? = null,
     private val chatDao: com.edgehybrid.agent.data.local.ChatDao? = null,
     private val sensitiveDataGuard: com.edgehybrid.agent.agent.SensitiveDataGuard =
-        com.edgehybrid.agent.agent.SensitiveDataGuard()
+        com.edgehybrid.agent.agent.SensitiveDataGuard(),
+    private val modeStore: com.edgehybrid.agent.flags.InferenceModeStore? = null,
+    private val localEngine: com.edgehybrid.agent.agent.LocalLiteRtEngine? = null
 ) : ViewModel() {
 
     companion object {
@@ -98,6 +104,25 @@ class ChatViewModel @Inject constructor(
     init {
         observeSessions()
         loadChatHistory(DEFAULT_SESSION_ID)
+        refreshInferenceInfo()
+    }
+
+    /** Re-reads the persisted mode and the active models so the UI badge is real state. */
+    fun refreshInferenceInfo() {
+        mutableUiState.update {
+            it.copy(
+                inferenceMode = modeStore?.mode
+                    ?: com.edgehybrid.agent.flags.InferenceMode.CLOUD,
+                cloudModel = keyStore?.getSelectedCloudModel() ?: "",
+                localModel = localEngine?.loadedModelPath?.substringAfterLast('/')
+            )
+        }
+    }
+
+    /** Switches Cloud / On-device / Auto; the router reads this on the next chat turn. */
+    fun setInferenceMode(mode: com.edgehybrid.agent.flags.InferenceMode) {
+        modeStore?.mode = mode
+        refreshInferenceInfo()
     }
 
     private fun observeSessions() {

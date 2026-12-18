@@ -51,6 +51,13 @@ fun SettingsScreen(
     textEmbedder: com.edgehybrid.agent.rag.MediaPipeTextEmbedder? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val appContextForModes = LocalContext.current.applicationContext
+    val modeStore = remember(appContextForModes) {
+        com.edgehybrid.agent.flags.InferenceModeStore(
+            com.edgehybrid.agent.flags.SharedPreferencesFlagStore(appContextForModes)
+        )
+    }
+    var inferenceMode by remember { mutableStateOf(modeStore.mode) }
 
     var openRouterKey by remember { mutableStateOf(keyStore.getOpenRouterApiKey()) }
     var typeSafeKey by remember { mutableStateOf(keyStore.getTypeSafeApiKey()) }
@@ -113,6 +120,77 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+
+            // ── Inference mode (cloud / on-device) ────────────────────────
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text(
+                    text = "Inference mode",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Choose where chat runs. Takes effect on the next message.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                ) {
+                    com.edgehybrid.agent.flags.InferenceMode.entries.forEachIndexed { i, option ->
+                        val selected = inferenceMode == option
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface
+                                )
+                                .clickable {
+                                    modeStore.mode = option
+                                    inferenceMode = option
+                                }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = option.label,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        if (i < com.edgehybrid.agent.flags.InferenceMode.entries.lastIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(48.dp)
+                                    .background(MaterialTheme.colorScheme.outline)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = inferenceMode.description,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    text = "Cloud model: " + selectedModel.ifBlank { "not configured" } +
+                        "  ·  On-device: " +
+                        (localInferenceEngine?.loadedModelPath?.substringAfterLast('/') ?: "not loaded"),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
 
             // ── Provider Picker ────────────────────────────────────────────
             item {

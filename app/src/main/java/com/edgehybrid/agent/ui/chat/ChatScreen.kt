@@ -139,7 +139,8 @@ fun ChatRoute(
         onOpenMemory = onOpenMemory,
         onOpenInfoBox = onOpenInfoBox,
         onOpenMedia = onOpenMedia,
-        onOpenGalleryLab = onOpenGalleryLab
+        onOpenGalleryLab = onOpenGalleryLab,
+        onInferenceModeChange = viewModel::setInferenceMode
     )
 }
 
@@ -164,7 +165,8 @@ fun ChatScreen(
     onOpenMemory: () -> Unit = {},
     onOpenInfoBox: () -> Unit = {},
     onOpenMedia: () -> Unit = {},
-    onOpenGalleryLab: () -> Unit = {}
+    onOpenGalleryLab: () -> Unit = {},
+    onInferenceModeChange: (com.edgehybrid.agent.flags.InferenceMode) -> Unit = {}
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -297,6 +299,10 @@ fun ChatScreen(
                     onSendPrompt = { prompt ->
                         onSend(prompt, null)
                     },
+                    inferenceMode = state.inferenceMode,
+                    cloudModel = state.cloudModel,
+                    localModel = state.localModel,
+                    onModeChange = onInferenceModeChange,
                     modifier = Modifier.weight(1f)
                 )
             } else {

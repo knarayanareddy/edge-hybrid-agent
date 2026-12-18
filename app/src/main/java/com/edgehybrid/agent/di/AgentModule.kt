@@ -11,6 +11,7 @@ import com.edgehybrid.agent.agent.KotlinSuspendDelay
 import com.edgehybrid.agent.agent.LocalLiteRtEngine
 import com.edgehybrid.agent.agent.MonotonicClock
 import com.edgehybrid.agent.agent.ProviderSettings
+import com.edgehybrid.agent.agent.RoutingInferenceEngine
 import com.edgehybrid.agent.agent.SuspendDelay
 import com.edgehybrid.agent.flags.FeatureFlag
 import com.edgehybrid.agent.flags.FeatureFlags
@@ -114,11 +115,7 @@ object AgentInfrastructureModule {
      */
     @Provides
     @Singleton
-    fun provideInferenceEngine(
-        cloud: CloudInferenceEngine,
-        local: LocalLiteRtEngine,
-        flags: FeatureFlags,
-    ): InferenceEngine = if (flags.isEnabled(FeatureFlag.LOCAL_INFERENCE)) local else cloud
+    fun provideInferenceEngine(router: RoutingInferenceEngine): InferenceEngine = router
 
     @Provides
     @Singleton
