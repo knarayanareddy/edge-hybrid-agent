@@ -108,7 +108,7 @@ for idx, key in enumerate(candidate_keys):
 # 2. Test Gemini API if OpenRouter didn't succeed
 if not success and gemini_key:
     print("\n--- Testing Direct Google Generative Language API ---")
-    gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={gemini_key}"
+    gemini_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
     gemini_payload = {
         "contents": [{
             "parts": [{"text": "Set an alarm for 7:30 AM"}]
@@ -116,7 +116,7 @@ if not success and gemini_key:
     }
     req = urllib.request.Request(
         gemini_url,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": gemini_key},
         data=json.dumps(gemini_payload).encode()
     )
     try:
