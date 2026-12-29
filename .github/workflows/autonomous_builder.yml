@@ -22,25 +22,20 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          token: ${{ secrets.GH_PAT }}
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
-      - name: Authenticate GitHub CLI & Git
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
+      - name: Configure Git identity
         run: |
-          echo "$GH_PAT" | gh auth login --with-token
-          gh auth setup-git
-          git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
           git config --global user.name "Autonomous Cloud Builder"
           git config --global user.email "cloud-builder@local.dev"
-          gh auth status
 
       - name: Run Space Bunny Alpha Autonomous Builder
         env:
@@ -52,13 +47,21 @@ jobs:
           OPENROUTER_API_KEY_5: ${{ secrets.OPENROUTER_API_KEY_5 }}
           OPENROUTER_API_KEY_6: ${{ secrets.OPENROUTER_API_KEY_6 }}
           MAX_ATTEMPTS: "6"
+        env:
+          PHASE_INPUT: ${{ github.event.inputs.phase }}
         run: |
-          PHASE_ARG="--all"
-          if [ "${{ github.event.inputs.phase }}" != "all" ] && [ -n "${{ github.event.inputs.phase }}" ]; then
-            PHASE_ARG="--phase ${{ github.event.inputs.phase }}"
+          PHASE="${PHASE_INPUT:-all}"
+          case "$PHASE" in
+            1|2|2A|2B|2C|2D|3|3A|3B|3C|4|4A|4B|4C|5|5A|5B|5C|all) ;;
+            *) echo "::error::Invalid phase input"; exit 1 ;;
+          esac
+          if [ "$PHASE" = "all" ]; then
+            PHASE_ARGS=(--all)
+          else
+            PHASE_ARGS=(--phase "$PHASE")
           fi
-          echo "Starting Cloud Builder with Space Bunny Alpha ($PHASE_ARG, max attempts: 6)..."
-          python3 tools/autonomous_builder.py $PHASE_ARG --prefer-space-bunny --max-attempts 6
+          echo "Starting Cloud Builder with Space Bunny Alpha (${PHASE_ARGS[*]}, max attempts: 6)..."
+          python3 tools/autonomous_builder.py "${PHASE_ARGS[@]}" --prefer-space-bunny --max-attempts 6
 
       - name: Notify Telegram on Result
         if: always()

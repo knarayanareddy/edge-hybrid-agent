@@ -50,3 +50,6 @@ shots/
 
 # Downloaded working material (e.g. the Drive roadmap archive) — keep out of git.
 google_drive/
+
+__pycache__/
+*.pyc

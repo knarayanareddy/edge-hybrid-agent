@@ -7,6 +7,8 @@ import socketserver
 import subprocess
 from pathlib import Path
 
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
+
 PORT = 9229
 REPO_DIR = Path(__file__).resolve().parent.parent
 LOG_FILE = REPO_DIR / "logs" / "autonomous_builder.log"
@@ -102,7 +104,24 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
 
+    def _host_allowed(self) -> bool:
+        host = self.headers.get("Host", "").strip().lower()
+        if host.startswith("[") and "]" in host:
+            hostname = host[1:host.index("]")]
+        else:
+            hostname = host.rsplit(":", 1)[0]
+        return hostname in ALLOWED_HOSTS
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def do_GET(self):
+        if not self._host_allowed():
+            self.send_error(403, "Host not allowed")
+            return
         if self.path == "/api/status":
             parsed = parse_logs()
             is_running = check_builder_running()
@@ -116,7 +135,6 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(body)
         else:
@@ -124,7 +142,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
-    with socketserver.TCPServer(("127.0.0.1", PORT), DashboardHandler) as httpd:
+    with socketserver.ThreadingTCPServer(("127.0.0.1", PORT), DashboardHandler) as httpd:
+        httpd.allow_reuse_address = True
         print(f"Edge Hybrid Agent Live Dashboard running on http://127.0.0.1:{PORT}")
         try:
             httpd.serve_forever()

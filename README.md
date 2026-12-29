@@ -92,3 +92,11 @@ edge-hybrid-agent/
 | [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Performance baseline template for the S23 Ultra |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [docs/archive/CONVERSATION_HISTORY_AND_ARCHITECTURE_COT.md](docs/archive/CONVERSATION_HISTORY_AND_ARCHITECTURE_COT.md) | Historical conversation & architecture CoT log (archived) |
+
+## Security and verification notes
+
+- GitHub Actions are pinned by commit SHA, and workflows use least-privilege permissions with `persist-credentials: false` except the builder job, which needs its checkout token to push a review branch.
+- `tools/autonomous_builder.py` accepts file output only inside the repository, refuses paths under `.git`, and pushes generated commits to an `autonomous/phase-*` branch instead of `main`. Keys are read from environment variables, or from a file only when `EDGE_BUILDER_KEYS_FILE` is set.
+- `dashboard/server.py` binds only to `127.0.0.1`, rejects non-loopback `Host` headers and sends no wildcard CORS header, so other websites cannot read local status data.
+- `verify_live_api.py` sends the Gemini key in the `x-goog-api-key` header instead of a URL query string.
+- Local checks: `python3 -m compileall tools dashboard verify_live_api.py`, `python3 test_tool_schemas.py`, `python3 test_sessions_and_sandbox.py`, `node tools/verify_sandbox.js`. Android unit tests, lint and instrumentation tests need the Android SDK or the GitHub Actions runner and were not run in this environment.

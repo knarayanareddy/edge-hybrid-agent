@@ -30,7 +30,7 @@ import urllib.error
 socket.setdefaulttimeout(30)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-HERMES_KEYS_FILE = Path.home() / ".hermes" / "idea-dump" / "keys.env"
+KEYS_FILE_ENV = os.environ.get("EDGE_BUILDER_KEYS_FILE", "").strip()
 LESSONS_FILE = BASE_DIR / "lessons_learned.jsonl"
 LOG_DIR = BASE_DIR / "logs"
 SPEC_FILE = BASE_DIR / "SPEC.md"
@@ -55,14 +55,16 @@ def setup_logger() -> logging.Logger:
 
 
 def load_keys() -> Dict[str, str]:
-    keys = {}
-    if HERMES_KEYS_FILE.exists():
-        with open(HERMES_KEYS_FILE, "r") as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    keys[k.strip()] = v.strip().strip('"').strip("'")
+    keys: Dict[str, str] = {}
+    if KEYS_FILE_ENV:
+        keys_file = Path(KEYS_FILE_ENV).expanduser()
+        if keys_file.is_file():
+            with open(keys_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        keys[k.strip()] = v.strip().strip('"').strip("'")
     for k, v in os.environ.items():
         keys[k] = v
     return keys
@@ -656,20 +658,35 @@ Respond in JSON only:
         with open(LESSONS_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
 
+    def _safe_write_path(self, rel_path: str) -> Path:
+        """Resolve a model-supplied path and refuse anything outside the repo."""
+        if not rel_path or rel_path.startswith(("/", "\\")) or "\x00" in rel_path:
+            raise ValueError(f"Refusing unsafe path: {rel_path!r}")
+        base = BASE_DIR.resolve()
+        candidate = (base / rel_path).resolve()
+        try:
+            candidate.relative_to(base)
+        except ValueError as exc:
+            raise ValueError(f"Path escapes repository: {rel_path!r}") from exc
+        if ".git" in candidate.relative_to(base).parts:
+            raise ValueError(f"Refusing to write inside .git: {rel_path!r}")
+        return candidate
+
     def write_files(self, files_map: Dict[str, str]):
-        for rel_path, code in files_map.items():
-            full_path = BASE_DIR / rel_path
+        targets = [(rel_path, self._safe_write_path(rel_path), code) for rel_path, code in files_map.items()]
+        for rel_path, full_path, code in targets:
             full_path.parent.mkdir(parents=True, exist_ok=True)
             full_path.write_text(code, encoding="utf-8")
             self.logger.info(f"Wrote file: {rel_path} ({len(code)} chars)")
 
     def commit_and_push(self, phase_id: str, title: str):
         try:
+            branch = f"autonomous/phase-{str(phase_id).lower()}"
             subprocess.run(["git", "add", "."], cwd=BASE_DIR, check=True)
             msg = f"feat(phase-{str(phase_id).lower()}): implement {title} with automated self-evaluation"
             subprocess.run(["git", "commit", "-m", msg], cwd=BASE_DIR, check=True)
-            subprocess.run(["git", "push", "origin", "main"], cwd=BASE_DIR, check=True)
-            self.logger.info(f"[{phase_id}] Pushed to GitHub origin/main successfully!")
+            subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{branch}"], cwd=BASE_DIR, check=True)
+            self.logger.info(f"[{phase_id}] Pushed commits to branch {branch}; review before merging.")
         except Exception as e:
             self.logger.warning(f"Git commit/push warning: {e}")
 
@@ -719,7 +736,12 @@ Respond in JSON only:
             # Accept if passes, score >= 70, or on final attempt if static check is clean
             if passes or score >= 70 or (attempt >= 3 and static_ok):
                 self.logger.info(f"[{phase_id}] ACCEPTED by Goal-Driven Evaluation! Writing code to disk...")
-                self.write_files(files_map)
+                try:
+                    self.write_files(files_map)
+                except ValueError as exc:
+                    self.logger.error(f"[{phase_id}] Refusing generated output: {exc}")
+                    self.record_lesson(phase_id, f"Phase {phase_id} rejected unsafe path: {exc}", "rejected")
+                    return False
                 self.record_lesson(phase_id, f"Phase {phase_id} succeeded with score {score}.", "success")
                 self.commit_and_push(phase_id, phase_title)
                 return True
